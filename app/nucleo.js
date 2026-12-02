@@ -327,6 +327,7 @@
                             .filter(function (f) { return f.trim(); });
     if (v.em_ingles) novo.em_ingles = true;
     if (typeof v.i_passiva === "number" && v.i_passiva % 1 === 0) novo.i_passiva = v.i_passiva;  // sentido da voz passiva
+    if (Array.isArray(v._sigs_pt)) novo._sigs_pt = v._sigs_pt;  // significados em português (veja traduzirVerbete)
     return novo;
   }
   function ehMeu(v) { return (v.fonte || "").startsWith("meu"); }
@@ -544,6 +545,10 @@
   Dicionario.prototype.glosar = function (palavra) {
     var p = nfc(palavra).trim(), kg = chaveGrega(p);
     if (!kg) return null;
+    if (nfd(p).indexOf(GRAVE) >= 0) {  // τὴν -> τήν (grave antes de outra palavra)
+      var va = this.glosar(nfc(nfd(p).split(GRAVE).join(AGUDO)));
+      if (va) return va;
+    }
     var mesmos = this._porGrega.get(kg) || [], formas = this._formas.get(kg) || [], i, j;
     for (i = 0; i < mesmos.length; i++)
       if (mesmos[i].lema === p || mesmos[i].lema === p.toLowerCase()) {
@@ -786,6 +791,7 @@
     });
     var analises = ids.filter(function (i) { return i >= 0 && i < an.length; })
       .map(function (i) { return an[i].split(/\s+/).filter(Boolean); });
+    analises = semDuais(analises);
     if (!analises.length) return [null, null];
     var casos = new Set(), ok = true;
     analises.forEach(function (a) {
@@ -839,43 +845,6 @@
     return [tr(MODELO_CASO[caso]).split("{}").join(glosa), tipo === "artigo" ? caso : null];
   }
 
-  function glosaAproximada(texto, dic, indice, tr, td) {
-    tr = tr || idem; td = td || idem;
-    var unidades = [], exprs = indice ? acharExpressoes(texto, indice) : [];
-    exprs.forEach(function (m) {
-      var e = m.expressao;
-      unidades.push([m.inicio, m.fim, e.literal || e.expressao,
-                     { grego: texto.slice(m.inicio, m.fim), verbete: null, expressao: e }]);
-    });
-    var ocupado = exprs.map(function (m) { return [m.inicio, m.fim]; });
-    var fimExpr = exprs.map(function (m) { return m.fim; });
-    var regente = null;  // caso já marcado por artigo, ou "prep" depois de preposição
-    palavrasComPosicao(texto).forEach(function (p) {
-      if (ocupado.some(function (o) { return o[0] <= p[0] && p[0] < o[1]; })) return;
-      if (fimExpr.some(function (f) { return f <= p[0]; })) {
-        fimExpr = fimExpr.filter(function (f) { return f > p[0]; });
-        regente = null;
-      }
-      var v = dic ? dic.glosar(p[2]) : null;
-      if (!v) {
-        unidades.push([p[0], p[1], "[" + p[2] + "]", { grego: p[2], verbete: null, expressao: null }]);
-        regente = null;
-        return;
-      }
-      var r = glosaFlexionada(dic, p[2], v, regente, tr, td);
-      regente = r[1];
-      unidades.push([p[0], p[1], r[0], { grego: p[2], verbete: v, expressao: null }]);
-    });
-    unidades.sort(function (a, b) { return a[0] - b[0]; });
-    var seg = [], pos = 0;
-    unidades.forEach(function (u) {
-      if (u[0] > pos) seg.push([texto.slice(pos, u[0]), null]);
-      seg.push([u[2], u[3]]);
-      pos = u[1];
-    });
-    if (pos < texto.length) seg.push([texto.slice(pos), null]);
-    return contrairGlosa(seg, tr);
-  }
   function regrasContracao(tr) {
     var regras = [];
     tr(REGRAS_CONTRACAO).split("|").forEach(function (r) {
@@ -887,24 +856,3286 @@
     return regras;
   }
   function ehVogal(c) { return !!c && VOGAIS_ELISAO.indexOf(c.toLowerCase()) >= 0; }
+  // --- tabelas geradas a partir de ploion.py (tools/js/gerar_g0.py); não editar à mão ---
+  function pyReviver(v) {
+    if (Array.isArray(v)) return v.map(pyReviver);
+    if (v && typeof v === "object") {
+      if (v.__set__) return new Set(v.__set__.map(pyReviver));
+      if (v.__re__ !== undefined) return v.__re__;
+      if (v.__dict__) { var m = {}; v.__dict__.forEach(function (kv) { m[typeof kv[0] === "number" ? String.fromCharCode(kv[0]) : kv[0]] = pyReviver(kv[1]); }); return m; }
+      var o = {}; Object.keys(v).forEach(function (k) { o[k] = pyReviver(v[k]); }); return o;
+    }
+    return v;
+  }
+  var PYD = pyReviver({"mod":{"CONTRACAO_PRONOME_PT":"de ele>dele|de ela>dela|de eles>deles|de elas>delas|em ele>nele|em ela>nela|em eles>neles|em elas>nelas","_PT_PESSOAS":[[1,false],[2,false],[3,false],[1,true],[2,true],[3,true]],"_PT_REFLEXIVO":["me","te","se","nos","vos","se"],"_PT_TERM":{"ar":{"pres":["o","as","a","amos","ais","am"],"impf":["ava","avas","ava","ávamos","áveis","avam"],"perf":["ei","aste","ou","amos","astes","aram"],"subj":["e","es","e","emos","eis","em"],"simp":["asse","asses","asse","ássemos","ásseis","assem"],"ger":"ando","part":"ado","imp2":"ai"},"er":{"pres":["o","es","e","emos","eis","em"],"impf":["ia","ias","ia","íamos","íeis","iam"],"perf":["i","este","eu","emos","estes","eram"],"subj":["a","as","a","amos","ais","am"],"simp":["esse","esses","esse","êssemos","êsseis","essem"],"ger":"endo","part":"ido","imp2":"ei"},"ir":{"pres":["o","es","e","imos","is","em"],"impf":["ia","ias","ia","íamos","íeis","iam"],"perf":["i","iste","iu","imos","istes","iram"],"subj":["a","as","a","amos","ais","am"],"simp":["isse","isses","isse","íssemos","ísseis","issem"],"ger":"indo","part":"ido","imp2":"i"}},"_PT_FUT":["ei","ás","á","emos","eis","ão"],"_PT_COND":["ia","ias","ia","íamos","íeis","iam"],"_PT_IRREG":{"ser":{"pres":"sou és é somos sois são","impf":"era eras era éramos éreis eram","perf":"fui foste foi fomos fostes foram","subj":"seja sejas seja sejamos sejais sejam","simp":"fosse fosses fosse fôssemos fôsseis fossem","ger":"sendo","part":"sido","imp":"sê sede"},"estar":{"pres":"estou estás está estamos estais estão","perf":"estive estiveste esteve estivemos estivestes estiveram","subj":"esteja estejas esteja estejamos estejais estejam","simp":"estivesse estivesses estivesse estivéssemos estivésseis estivessem","imp":"está estai"},"ter":{"pres":"tenho tens tem temos tendes têm","impf":"tinha tinhas tinha tínhamos tínheis tinham","perf":"tive tiveste teve tivemos tivestes tiveram","subj":"tenha tenhas tenha tenhamos tenhais tenham","simp":"tivesse tivesses tivesse tivéssemos tivésseis tivessem","imp":"tem tende"},"haver":{"pres":"hei hás há havemos haveis hão","perf":"houve houveste houve houvemos houvestes houveram","subj":"haja hajas haja hajamos hajais hajam","simp":"houvesse houvesses houvesse houvéssemos houvésseis houvessem"},"ir":{"pres":"vou vais vai vamos ides vão","impf":"ia ias ia íamos íeis iam","perf":"fui foste foi fomos fostes foram","subj":"vá vás vá vamos vades vão","simp":"fosse fosses fosse fôssemos fôsseis fossem","imp":"vai ide"},"vir":{"pres":"venho vens vem vimos vindes vêm","impf":"vinha vinhas vinha vínhamos vínheis vinham","perf":"vim vieste veio viemos viestes vieram","subj":"venha venhas venha venhamos venhais venham","simp":"viesse viesses viesse viéssemos viésseis viessem","ger":"vindo","part":"vindo","imp":"vem vinde"},"fazer":{"pres":"faço fazes faz fazemos fazeis fazem","perf":"fiz fizeste fez fizemos fizestes fizeram","subj":"faça faças faça façamos façais façam","simp":"fizesse fizesses fizesse fizéssemos fizésseis fizessem","fut":"far","part":"feito","imp":"faze fazei"},"dizer":{"pres":"digo dizes diz dizemos dizeis dizem","perf":"disse disseste disse dissemos dissestes disseram","subj":"diga digas diga digamos digais digam","simp":"dissesse dissesses dissesse disséssemos dissésseis dissessem","fut":"dir","part":"dito","imp":"dize dizei"},"trazer":{"pres":"trago trazes traz trazemos trazeis trazem","perf":"trouxe trouxeste trouxe trouxemos trouxestes trouxeram","subj":"traga tragas traga tragamos tragais tragam","simp":"trouxesse trouxesses trouxesse trouxéssemos trouxésseis trouxessem","fut":"trar","imp":"traze trazei"},"ver":{"pres":"vejo vês vê vemos vedes veem","perf":"vi viste viu vimos vistes viram","subj":"veja vejas veja vejamos vejais vejam","simp":"visse visses visse víssemos vísseis vissem","part":"visto","imp":"vê vede"},"dar":{"pres":"dou dás dá damos dais dão","perf":"dei deste deu demos destes deram","subj":"dê dês dê demos deis deem","simp":"desse desses desse déssemos désseis dessem","imp":"dá dai"},"saber":{"pres":"sei sabes sabe sabemos sabeis sabem","perf":"soube soubeste soube soubemos soubestes souberam","subj":"saiba saibas saiba saibamos saibais saibam","simp":"soubesse soubesses soubesse soubéssemos soubésseis soubessem"},"poder":{"pres":"posso podes pode podemos podeis podem","perf":"pude pudeste pôde pudemos pudestes puderam","subj":"possa possas possa possamos possais possam","simp":"pudesse pudesses pudesse pudéssemos pudésseis pudessem"},"querer":{"pres":"quero queres quer queremos quereis querem","perf":"quis quiseste quis quisemos quisestes quiseram","subj":"queira queiras queira queiramos queirais queiram","simp":"quisesse quisesses quisesse quiséssemos quisésseis quisessem"},"pôr":{"pres":"ponho pões põe pomos pondes põem","impf":"punha punhas punha púnhamos púnheis punham","perf":"pus puseste pôs pusemos pusestes puseram","subj":"ponha ponhas ponha ponhamos ponhais ponham","simp":"pusesse pusesses pusesse puséssemos pusésseis pusessem","fut":"por","ger":"pondo","part":"posto","imp":"põe ponde"},"ler":{"pres":"leio lês lê lemos ledes leem","subj":"leia leias leia leiamos leiais leiam","imp":"lê lede"},"crer":{"pres":"creio crês crê cremos credes creem","subj":"creia creias creia creiamos creiais creiam","imp":"crê crede"},"caber":{"pres":"caibo cabes cabe cabemos cabeis cabem","perf":"coube coubeste coube coubemos coubestes couberam","subj":"caiba caibas caiba caibamos caibais caibam","simp":"coubesse coubesses coubesse coubéssemos coubésseis coubessem"},"valer":{"pres":"valho vales vale valemos valeis valem","subj":"valha valhas valha valhamos valhais valham"},"perder":{"pres":"perco perdes perde perdemos perdeis perdem","subj":"perca percas perca percamos percais percam"},"pedir":{"pres":"peço pedes pede pedimos pedis pedem","subj":"peça peças peça peçamos peçais peçam"},"medir":{"pres":"meço medes mede medimos medis medem","subj":"meça meças meça meçamos meçais meçam"},"ouvir":{"pres":"ouço ouves ouve ouvimos ouvis ouvem","subj":"ouça ouças ouça ouçamos ouçais ouçam"},"rir":{"pres":"rio ris ri rimos rides riem","subj":"ria rias ria riamos riais riam","perf":"ri riste riu rimos ristes riram","imp":"ri ride"},"odiar":{"pres":"odeio odeias odeia odiamos odiais odeiam","subj":"odeie odeies odeie odiemos odieis odeiem"},"ansiar":{"pres":"anseio anseias anseia ansiamos ansiais anseiam","subj":"anseie anseies anseie ansiemos ansieis anseiem"},"construir":{"pres":"construo constróis constrói construímos construís constroem"},"destruir":{"pres":"destruo destróis destrói destruímos destruís destroem"},"requerer":{"pres":"requeiro requeres requer requeremos requereis requerem","subj":"requeira requeiras requeira requeiramos requeirais requeiram"},"prover":{"pres":"provejo provês provê provemos provedes proveem","subj":"proveja provejas proveja provejamos provejais provejam"},"jazer":{"pres":"jazo jazes jaz jazemos jazeis jazem"},"doer":{"pres":"doo dóis dói doemos doeis doem"},"moer":{"pres":"moo móis mói moemos moeis moem"},"abrir":{"part":"aberto"},"cobrir":{"part":"coberto"},"escrever":{"part":"escrito"},"morrer":{},"nascer":{}},"_PT_COMPOSTOS":{"pôr":null,"ter":["de","con","ob","man","re","abs","entre","sus"],"vir":["con","inter","pro","sobre","ad"],"fazer":["des","satis","re","contra"],"dizer":["pre","contra","bem","mal","des"],"ver":["pre","re","ante","entre"],"ler":["re"],"crer":["des"],"rir":["sor"],"pedir":["des","im","ex"],"trazer":["re"]},"_PT_E_I":["sentir","mentir","seguir","servir","vestir","ferir","preferir","repetir","despir","competir","advertir","divertir","digerir","conseguir","perseguir","prosseguir","investir","sugerir","inserir","conferir","transferir","referir","proferir","aderir","agredir","progredir","prevenir","refletir","ressentir","consentir","pressentir","desmentir","revestir","travestir","inferir","interferir","deferir","diferir","impelir","repelir","expelir","compelir","seguir","gerir","ingerir"],"_PT_O_U":["dormir","cobrir","descobrir","encobrir","recobrir","tossir","engolir"],"_PT_U_O":["subir","fugir","sacudir","consumir","cuspir","acudir","sumir","bulir","escapulir"],"_PT_FEMININOS":{"__set__":["alma","análise","apoteose","arte","atriz","ave","base","canção","carne","catástrofe","chave","cicatriz","cidade","classe","clave","codorniz","colher","cor","corrente","crise","cruz","doença","dor","eclipse","elipse","escravidão","escuridão","espécie","estação","estrela","face","fase","febre","flor","fome","fonte","foz","frase","frente","fé","gente","grade","gratidão","grei","greve","hidra","hoste","hélice","idade","imagem","imperatriz","irmã","lebre","lei","lente","lição","luz","lã","manhã","mansão","matriz","maçã","mente","meretriz","morte","mulher","multidão","mãe","mão","nave","nação","neve","noite","noz","nuvem","opinião","ordem","origem","paixão","parede","paz","pele","perdiz","planície","plebe","ponte","prisão","prole","raiz","razão","rede","região","religião","romã","rã","sebe","sede","semente","serpente","servidão","solidão","sorte","superfície","sé","série","síntese","tarde","tese","tez","torre","tosse","tribo","verdade","vez","viagem","virgem","visão","vontade","voz","árvore"]},"_PT_MASCULINOS":{"__set__":["alemão","algodão","argonauta","aroma","astronauta","atleta","axioma","bastão","caminhão","capitão","carisma","chão","cidadão","cinema","cisma","clima","cometa","coração","cristão","cão","dia","diadema","dilema","diploma","dogma","drama","déspota","emblema","enigma","escorpião","esquema","estigma","estratagema","fantasma","feijão","grão","guia","hipócrita","idioma","idiota","irmão","jesuíta","ladrão","lema","leão","limão","mamão","mapa","monarca","monograma","nauta","panorama","papa","paradigma","patriarca","peão","pirata","planeta","poema","poeta","prisma","problema","profeta","programa","pária","pão","sabão","sintoma","sistema","sótão","telefonema","tema","teorema","tetrarca","trema","trovão","verão","órgão"]},"_PT_INVARIAVEIS":{"__set__":["atlas","bíceps","fênix","lápis","pires","tênis","tórax","vírus","ônibus","ônix"]},"_PT_PREP":{"__set__":["a","ante","ao","aos","após","até","com","como","contra","da","das","de","desde","do","dos","e","em","entre","na","nas","no","nos","ou","para","pela","pelo","perante","por","que","sem","sob","sobre","à","às"]},"_PT_FIXAS":{"__set__":["bem","já","mais","mal","menos","muito","nunca","não","pouco","sempre","tão"]},"_PT_ARTIGOS":{"o":[false,false],"a":[true,false],"os":[false,true],"as":[true,true]},"_PT_COMUNS":["ista","ita","ota","ata","eta","arca","persa","cida","ícola","nauta","ense","ante","ente","inte","crata","grafo","ólogo","jovem","colega","hóspede","cliente","intérprete","mártir","herege","dote"],"_GR_TEMPOS":{"present":"pres","imperfect":"impf","aorist":"aor","perfect":"perf","pluperfect":"mqp","future":"fut","future-perfect":"fut"},"_GR_MODOS":["indicative","subjunctive","optative","imperative","infinitive","participle"],"_GR_PREVERBIOS":["αμφι","αντι","απο","δια","εισ","εκ","εξ","εν","επι","κατα","μετα","παρα","περι","προ","προσ","συν","υπερ","υπο","ανα"],"_GR_DESASPIRA":{"φ":"π","θ":"τ","χ":"κ"},"_GR_TEMATICAS":["ομεθα","ουσιν","ονται","ουμεν","ουμαι","ειται","ομεν","ουσι","ομαι","εσθε","εται","ειτε","ωσιν","εις","ετε","ωσι","ει","ω","η"],"_GR_LEMA_FIM":["ομαι","υμι","ημι","ωμι","αω","εω","οω","ω","ουμαι","ωμαι","μαι"],"_PT_TEMPO_IND":{"pres":"pres","impf":"impf","aor":"perf","perf":"perf","mqp":"mqp","fut":"fut"},"_PT_PART_PASSIVA":{"salvar":"salvo","soltar":"solto","ganhar":"ganho","gastar":"gasto","pagar":"pago","aceitar":"aceito","entregar":"entregue","matar":"morto","prender":"preso","acender":"aceso","eleger":"eleito","imprimir":"impresso","expulsar":"expulso","extinguir":"extinto","morrer":"morto","suspender":"suspenso","benzer":"bento","limpar":"limpo","secar":"seco","fartar":"farto","corromper":"corrupto","submergir":"submerso","inserir":"inserto","omitir":"omisso","salvar-se":"salvo","libertar":"liberto","envolver":"envolto","isentar":"isento","juntar":"junto","enxugar":"enxuto","aceitar-se":"aceito"},"_GR_PARTICIPIOS":[["θεισαισ","θεισ","dative",true,"f"],["ουσαισ","ων","dative",true,"f"],["ουντοσ","ων","genitive",false,"m"],["ουντεσ","ων","nominative",true,"m"],["ουντων","ων","genitive",true,"m"],["ουντασ","ων","accusative",true,"m"],["ουσαισ","ων","dative",true,"f"],["σαντοσ","σασ","genitive",false,"m"],["σαντεσ","σασ","nominative",true,"m"],["σαντων","σασ","genitive",true,"m"],["σαντασ","σασ","accusative",true,"m"],["σασαισ","σασ","dative",true,"f"],["ξαντοσ","ξασ","genitive",false,"m"],["ξαντεσ","ξασ","nominative",true,"m"],["ξαντων","ξασ","genitive",true,"m"],["ξαντασ","ξασ","accusative",true,"m"],["ξασαισ","ξασ","dative",true,"f"],["ψαντοσ","ψασ","genitive",false,"m"],["ψαντεσ","ψασ","nominative",true,"m"],["ψαντων","ψασ","genitive",true,"m"],["ψαντασ","ψασ","accusative",true,"m"],["ψασαισ","ψασ","dative",true,"f"],["θεντοσ","θεισ","genitive",false,"m"],["θεντεσ","θεισ","nominative",true,"m"],["θεντων","θεισ","genitive",true,"m"],["θεντασ","θεισ","accusative",true,"m"],["θεισησ","θεισ","genitive",false,"f"],["θεισαν","θεισ","accusative",false,"f"],["θεισαι","θεισ","nominative",true,"f"],["θεισων","θεισ","genitive",true,"f"],["θεισασ","θεισ","accusative",true,"f"],["θεισιν","θεισ","dative",true,"m"],["κυιαισ","κωσ","dative",true,"f"],["μενοισ","μενοσ","dative",true,"m"],["μενουσ","μενοσ","accusative",true,"m"],["μεναισ","μενοσ","dative",true,"f"],["οντοσ","ων","genitive",false,"m"],["οντεσ","ων","nominative",true,"m"],["οντων","ων","genitive",true,"m"],["οντασ","ων","accusative",true,"m"],["ουσησ","ων","genitive",false,"f"],["ουσαν","ων","accusative",false,"f"],["ουσαι","ων","nominative",true,"f"],["ουσων","ων","genitive",true,"f"],["ουσασ","ων","accusative",true,"f"],["ουσιν","ων","dative",true,"m"],["ουντι","ων","dative",false,"m"],["ουντα","ων","accusative",false,"m"],["ουσησ","ων","genitive",false,"f"],["ουσαν","ων","accusative",false,"f"],["ουσαι","ων","nominative",true,"f"],["ουσων","ων","genitive",true,"f"],["ουσασ","ων","accusative",true,"f"],["ουσιν","ων","dative",true,"m"],["ωντοσ","ων","genitive",false,"m"],["ωντεσ","ων","nominative",true,"m"],["ωντων","ων","genitive",true,"m"],["ωντασ","ων","accusative",true,"m"],["ωσαισ","ων","dative",true,"f"],["σαντι","σασ","dative",false,"m"],["σαντα","σασ","accusative",false,"m"],["σασησ","σασ","genitive",false,"f"],["σασαν","σασ","accusative",false,"f"],["σασαι","σασ","nominative",true,"f"],["σασων","σασ","genitive",true,"f"],["σασασ","σασ","accusative",true,"f"],["σασιν","σασ","dative",true,"m"],["ξαντι","ξασ","dative",false,"m"],["ξαντα","ξασ","accusative",false,"m"],["ξασησ","ξασ","genitive",false,"f"],["ξασαν","ξασ","accusative",false,"f"],["ξασαι","ξασ","nominative",true,"f"],["ξασων","ξασ","genitive",true,"f"],["ξασασ","ξασ","accusative",true,"f"],["ξασιν","ξασ","dative",true,"m"],["ψαντι","ψασ","dative",false,"m"],["ψαντα","ψασ","accusative",false,"m"],["ψασησ","ψασ","genitive",false,"f"],["ψασαν","ψασ","accusative",false,"f"],["ψασαι","ψασ","nominative",true,"f"],["ψασων","ψασ","genitive",true,"f"],["ψασασ","ψασ","accusative",true,"f"],["ψασιν","ψασ","dative",true,"m"],["θεντι","θεισ","dative",false,"m"],["θεντα","θεισ","accusative",false,"m"],["θεισα","θεισ","nominative",false,"f"],["θειση","θεισ","dative",false,"f"],["θεισι","θεισ","dative",true,"m"],["κοτοσ","κωσ","genitive",false,"m"],["κοτεσ","κωσ","nominative",true,"m"],["κοτων","κωσ","genitive",true,"m"],["κοτασ","κωσ","accusative",true,"m"],["κυιασ","κωσ","genitive",false,"f"],["κυιαν","κωσ","accusative",false,"f"],["κυιαι","κωσ","nominative",true,"f"],["κυιων","κωσ","genitive",true,"f"],["κοσιν","κωσ","dative",true,"m"],["μενου","μενοσ","genitive",false,"m"],["μενον","μενοσ","accusative",false,"m"],["μενοι","μενοσ","nominative",true,"m"],["μενων","μενοσ","genitive",true,"m"],["μενησ","μενοσ","genitive",false,"f"],["μενην","μενοσ","accusative",false,"f"],["μεναι","μενοσ","nominative",true,"f"],["μενασ","μενοσ","accusative",true,"f"],["οντι","ων","dative",false,"m"],["οντα","ων","accusative",false,"m"],["ουσα","ων","nominative",false,"f"],["ουση","ων","dative",false,"f"],["ουσι","ων","dative",true,"m"],["ουσα","ων","nominative",false,"f"],["ουση","ων","dative",false,"f"],["ουσι","ων","dative",true,"m"],["ωντι","ων","dative",false,"m"],["ωντα","ων","accusative",false,"m"],["ωσησ","ων","genitive",false,"f"],["ωσαν","ων","accusative",false,"f"],["ωσαι","ων","nominative",true,"f"],["ωσων","ων","genitive",true,"f"],["ωσασ","ων","accusative",true,"f"],["ωσιν","ων","dative",true,"m"],["σασα","σασ","nominative",false,"f"],["σαση","σασ","dative",false,"f"],["σασι","σασ","dative",true,"m"],["ξασα","ξασ","nominative",false,"f"],["ξαση","ξασ","dative",false,"f"],["ξασι","ξασ","dative",true,"m"],["ψασα","ψασ","nominative",false,"f"],["ψαση","ψασ","dative",false,"f"],["ψασι","ψασ","dative",true,"m"],["κοτι","κωσ","dative",false,"m"],["κοτα","κωσ","accusative",false,"m"],["κυια","κωσ","nominative",false,"f"],["κοσι","κωσ","dative",true,"m"],["μενω","μενοσ","dative",false,"m"],["μενη","μενοσ","nominative",false,"f"],["ωσα","ων","nominative",false,"f"],["ωση","ων","dative",false,"f"],["ωσι","ων","dative",true,"m"]],"_PT_ANTEPOSTOS":{"__set__":["algum","alguns","ambos","antiga","antigas","antigo","antigos","aquele","aqueles","bela","belas","belo","belos","boa","boas","bom","bons","breve","breves","cada","cadas","certa","certas","certo","certos","demais","esse","esses","este","estes","grande","grandes","justa","justas","justo","justos","longa","longas","longo","longos","mau","maus","meia","meias","mera","meras","mero","meros","mesma","mesmas","mesmo","mesmos","meu","meus","muita","muitas","muito","muitos","má","más","nenhum","nenhuns","nossa","nossas","nosso","nossos","nova","novas","novo","novos","outra","outras","outro","outros","pequena","pequenas","pequeno","pequenos","plena","plenas","pleno","plenos","pobre","pobres","pouca","poucas","pouco","poucos","primeira","primeiras","primeiro","primeiros","própria","próprias","próprio","próprios","qualquer","qualqueres","quanta","quantas","quanto","quantos","santa","santas","santo","santos","segunda","segundas","segundo","segundos","seia","seias","seu","seus","suma","sumas","sumo","sumos","tais","tal","tanta","tantas","tanto","tantos","teia","teias","terceira","terceiras","terceiro","terceiros","teu","teus","toda","todas","todo","todos","velha","velhas","velho","velhos","vossa","vossas","vosso","vossos","vária","várias","vário","vários","última","últimas","último","últimos","única","únicas","único","únicos"]},"_ES_TERM":{"ar":{"pres":"o as a amos áis an","impf":"aba abas aba ábamos abais aban","perf":"é aste ó amos asteis aron","subj":"e es e emos éis en","ger":"ando","part":"ado","imp2":"ad"},"er":{"pres":"o es e emos éis en","impf":"ía ías ía íamos íais ían","perf":"í iste ió imos isteis ieron","subj":"a as a amos áis an","ger":"iendo","part":"ido","imp2":"ed"},"ir":{"pres":"o es e imos ís en","impf":"ía ías ía íamos íais ían","perf":"í iste ió imos isteis ieron","subj":"a as a amos áis an","ger":"iendo","part":"ido","imp2":"id"}},"_ES_FUT":"é ás á emos éis án","_ES_COND":"ía ías ía íamos íais ían","_ES_IRREG":{"ser":{"pres":"soy eres es somos sois son","impf":"era eras era éramos erais eran","perf":"fui fuiste fue fuimos fuisteis fueron","subj":"sea seas sea seamos seáis sean","imp":"sé sed","part":"sido","ger":"siendo"},"estar":{"pres":"estoy estás está estamos estáis están","perf":"estuve estuviste estuvo estuvimos estuvisteis estuvieron","subj":"esté estés esté estemos estéis estén","imp":"está estad"},"ir":{"pres":"voy vas va vamos vais van","impf":"iba ibas iba íbamos ibais iban","perf":"fui fuiste fue fuimos fuisteis fueron","subj":"vaya vayas vaya vayamos vayáis vayan","imp":"ve id","ger":"yendo"},"haber":{"pres":"he has ha hemos habéis han","perf":"hube hubiste hubo hubimos hubisteis hubieron","subj":"haya hayas haya hayamos hayáis hayan","fut":"habr"},"tener":{"pres":"tengo tienes tiene tenemos tenéis tienen","perf":"tuve tuviste tuvo tuvimos tuvisteis tuvieron","subj":"tenga tengas tenga tengamos tengáis tengan","fut":"tendr","imp":"ten tened"},"hacer":{"pres":"hago haces hace hacemos hacéis hacen","perf":"hice hiciste hizo hicimos hicisteis hicieron","subj":"haga hagas haga hagamos hagáis hagan","fut":"har","part":"hecho","imp":"haz haced"},"decir":{"pres":"digo dices dice decimos decís dicen","perf":"dije dijiste dijo dijimos dijisteis dijeron","subj":"diga digas diga digamos digáis digan","fut":"dir","part":"dicho","ger":"diciendo","imp":"di decid"},"venir":{"pres":"vengo vienes viene venimos venís vienen","perf":"vine viniste vino vinimos vinisteis vinieron","subj":"venga vengas venga vengamos vengáis vengan","fut":"vendr","ger":"viniendo","imp":"ven venid"},"poder":{"pres":"puedo puedes puede podemos podéis pueden","perf":"pude pudiste pudo pudimos pudisteis pudieron","subj":"pueda puedas pueda podamos podáis puedan","fut":"podr","ger":"pudiendo"},"querer":{"pres":"quiero quieres quiere queremos queréis quieren","perf":"quise quisiste quiso quisimos quisisteis quisieron","subj":"quiera quieras quiera queramos queráis quieran","fut":"querr"},"saber":{"pres":"sé sabes sabe sabemos sabéis saben","perf":"supe supiste supo supimos supisteis supieron","subj":"sepa sepas sepa sepamos sepáis sepan","fut":"sabr"},"poner":{"pres":"pongo pones pone ponemos ponéis ponen","perf":"puse pusiste puso pusimos pusisteis pusieron","subj":"ponga pongas ponga pongamos pongáis pongan","fut":"pondr","part":"puesto","imp":"pon poned"},"dar":{"pres":"doy das da damos dais dan","perf":"di diste dio dimos disteis dieron","subj":"dé des dé demos deis den"},"ver":{"pres":"veo ves ve vemos veis ven","impf":"veía veías veía veíamos veíais veían","perf":"vi viste vio vimos visteis vieron","subj":"vea veas vea veamos veáis vean","part":"visto"},"salir":{"pres":"salgo sales sale salimos salís salen","subj":"salga salgas salga salgamos salgáis salgan","fut":"saldr","imp":"sal salid"},"traer":{"pres":"traigo traes trae traemos traéis traen","perf":"traje trajiste trajo trajimos trajisteis trajeron","subj":"traiga traigas traiga traigamos traigáis traigan","ger":"trayendo","part":"traído"},"oír":{"pres":"oigo oyes oye oímos oís oyen","perf":"oí oíste oyó oímos oísteis oyeron","subj":"oiga oigas oiga oigamos oigáis oigan","ger":"oyendo","part":"oído","imp":"oye oíd"},"caer":{"pres":"caigo caes cae caemos caéis caen","perf":"caí caíste cayó caímos caísteis cayeron","subj":"caiga caigas caiga caigamos caigáis caigan","ger":"cayendo","part":"caído"},"jugar":{"pres":"juego juegas juega jugamos jugáis juegan","subj":"juegue juegues juegue juguemos juguéis jueguen"},"andar":{"perf":"anduve anduviste anduvo anduvimos anduvisteis anduvieron"},"caber":{"pres":"quepo cabes cabe cabemos cabéis caben","perf":"cupe cupiste cupo cupimos cupisteis cupieron","subj":"quepa quepas quepa quepamos quepáis quepan","fut":"cabr"},"valer":{"pres":"valgo vales vale valemos valéis valen","subj":"valga valgas valga valgamos valgáis valgan","fut":"valdr"},"morir":{"part":"muerto"},"volver":{"part":"vuelto"},"escribir":{"part":"escrito"},"abrir":{"part":"abierto"},"romper":{"part":"roto"},"cubrir":{"part":"cubierto"},"resolver":{"part":"resuelto"},"freír":{"part":"frito"},"imprimir":{"part":"impreso"},"describir":{"part":"descrito"},"devolver":{"part":"devuelto"},"envolver":{"part":"envuelto"},"descubrir":{"part":"descubierto"},"prescribir":{"part":"prescrito"},"leer":{"perf":"leí leíste leyó leímos leísteis leyeron","ger":"leyendo","part":"leído"},"creer":{"perf":"creí creíste creyó creímos creísteis creyeron","ger":"creyendo","part":"creído"},"reír":{"pres":"río ríes ríe reímos reís ríen","perf":"reí reíste rio reímos reísteis rieron","subj":"ría rías ría riamos riáis rían","ger":"riendo","part":"reído"}},"_ES_COMPOSTOS":{"tener":["con","de","ob","man","re","sos","abs","entre","a"],"venir":["con","inter","pro","sobre","pre","re","ad"],"poner":["com","dis","ex","im","o","pro","su","de","re","pos","trans","contra","inter","yux","sobre"],"hacer":["des","re","satis","contra"],"decir":["pre","contra","ben","mal"],"traer":["a","con","dis","ex","sus","re","sub"],"ver":["pre","re","entre"],"caer":["de","re"],"salir":["sobre"],"volver":["de","en","re"],"escribir":["de","ins","pres","pros","sus","trans","sobre","circun","ad"],"cubrir":["des","en","re"],"oír":["des"],"reír":["son"]},"_ES_E_IE":{"__set__":["acertar","advertir","alentar","apretar","arrepentir","ascender","atender","atravesar","calentar","cerrar","comenzar","concertar","conferir","confesar","consentir","convertir","defender","descender","desconcertar","despertar","diferir","digerir","discernir","divertir","empezar","encender","entender","enterrar","extender","fregar","gobernar","helar","herir","hervir","inferir","ingerir","invertir","manifestar","mentir","negar","nevar","pensar","perder","preferir","pretender","quebrar","querer","recomendar","referir","regar","requerir","segar","sembrar","sentar","sentir","serrar","sugerir","temblar","tender","tentar","transferir","tropezar"]},"_ES_O_UE":{"__set__":["absolver","acordar","acostar","almorzar","aprobar","avergonzar","colgar","comprobar","conmover","consolar","contar","costar","degollar","demostrar","devolver","disolver","doler","dormir","encontrar","envolver","esforzar","forzar","llover","morder","morir","mostrar","mover","poblar","probar","promover","recordar","recostar","reforzar","remover","renovar","resolver","resonar","rodar","rogar","soler","soltar","sonar","soñar","torcer","tostar","trocar","tronar","volar","volcar","volver"]},"_ES_E_I":{"__set__":["ceñir","competir","conseguir","corregir","derretir","despedir","elegir","expedir","gemir","impedir","investir","medir","pedir","perseguir","proseguir","rendir","repetir","revestir","reñir","seguir","servir","sonreír","teñir","vestir"]},"_ES_PREP":{"__set__":["a","al","ante","bajo","como","con","contra","de","del","desde","en","entre","hasta","o","para","por","que","sin","sobre","tras","y"]},"_IT_TERM":{"are":{"pres":"o i a iamo ate ano","impf":"avo avi ava avamo avate avano","perf":"ai asti ò ammo aste arono","subj":"i i i iamo iate ino","ger":"ando","part":"ato","imp":"a ate","fut":"er"},"ere":{"pres":"o i e iamo ete ono","impf":"evo evi eva evamo evate evano","perf":"ei esti é emmo este erono","subj":"a a a iamo iate ano","ger":"endo","part":"uto","imp":"i ete","fut":"er"},"ire":{"pres":"o i e iamo ite ono","impf":"ivo ivi iva ivamo ivate ivano","perf":"ii isti ì immo iste irono","subj":"a a a iamo iate ano","ger":"endo","part":"ito","imp":"i ite","fut":"ir"}},"_IT_FUT":"ò ai à emo ete anno","_IT_COND":"ei esti ebbe emmo este ebbero","_IT_IRREG":{"essere":{"pres":"sono sei è siamo siete sono","impf":"ero eri era eravamo eravate erano","perf":"fui fosti fu fummo foste furono","fut":"sar","subj":"sia sia sia siamo siate siano","ger":"essendo","part":"stato","imp":"sii siate"},"avere":{"pres":"ho hai ha abbiamo avete hanno","perf":"ebbi avesti ebbe avemmo aveste ebbero","fut":"avr","subj":"abbia abbia abbia abbiamo abbiate abbiano","imp":"abbi abbiate"},"andare":{"pres":"vado vai va andiamo andate vanno","fut":"andr","subj":"vada vada vada andiamo andiate vadano","imp":"va' andate"},"fare":{"pres":"faccio fai fa facciamo fate fanno","impf":"facevo facevi faceva facevamo facevate facevano","perf":"feci facesti fece facemmo faceste fecero","fut":"far","subj":"faccia faccia faccia facciamo facciate facciano","ger":"facendo","part":"fatto","imp":"fa' fate"},"dire":{"pres":"dico dici dice diciamo dite dicono","impf":"dicevo dicevi diceva dicevamo dicevate dicevano","perf":"dissi dicesti disse dicemmo diceste dissero","fut":"dir","subj":"dica dica dica diciamo diciate dicano","ger":"dicendo","part":"detto","imp":"di' dite"},"venire":{"pres":"vengo vieni viene veniamo venite vengono","perf":"venni venisti venne venimmo veniste vennero","fut":"verr","subj":"venga venga venga veniamo veniate vengano","part":"venuto"},"tenere":{"pres":"tengo tieni tiene teniamo tenete tengono","perf":"tenni tenesti tenne tenemmo teneste tennero","fut":"terr","subj":"tenga tenga tenga teniamo teniate tengano"},"potere":{"pres":"posso puoi può possiamo potete possono","fut":"potr","subj":"possa possa possa possiamo possiate possano"},"volere":{"pres":"voglio vuoi vuole vogliamo volete vogliono","perf":"volli volesti volle volemmo voleste vollero","fut":"vorr","subj":"voglia voglia voglia vogliamo vogliate vogliano"},"dovere":{"pres":"devo devi deve dobbiamo dovete devono","fut":"dovr","subj":"debba debba debba dobbiamo dobbiate debbano"},"sapere":{"pres":"so sai sa sappiamo sapete sanno","perf":"seppi sapesti seppe sapemmo sapeste seppero","fut":"sapr","subj":"sappia sappia sappia sappiamo sappiate sappiano","imp":"sappi sappiate"},"dare":{"pres":"do dai dà diamo date danno","perf":"diedi desti diede demmo deste diedero","fut":"dar","subj":"dia dia dia diamo diate diano","imp":"da' date"},"stare":{"pres":"sto stai sta stiamo state stanno","perf":"stetti stesti stette stemmo steste stettero","fut":"star","subj":"stia stia stia stiamo stiate stiano","imp":"sta' state"},"vedere":{"perf":"vidi vedesti vide vedemmo vedeste videro","fut":"vedr","part":"visto"},"uscire":{"pres":"esco esci esce usciamo uscite escono","subj":"esca esca esca usciamo usciate escano"},"salire":{"pres":"salgo sali sale saliamo salite salgono","subj":"salga salga salga saliamo saliate salgano"},"rimanere":{"pres":"rimango rimani rimane rimaniamo rimanete rimangono","fut":"rimarr","subj":"rimanga rimanga rimanga rimaniamo rimaniate rimangano"},"morire":{"pres":"muoio muori muore moriamo morite muoiono","part":"morto","subj":"muoia muoia muoia moriamo moriate muoiano"},"bere":{"pres":"bevo bevi beve beviamo bevete bevono","impf":"bevevo bevevi beveva bevevamo bevevate bevevano","perf":"bevvi bevesti bevve bevemmo beveste bevvero","fut":"berr","ger":"bevendo","part":"bevuto","subj":"beva beva beva beviamo beviate bevano"},"porre":{"pres":"pongo poni pone poniamo ponete pongono","impf":"ponevo ponevi poneva ponevamo ponevate ponevano","perf":"posi ponesti pose ponemmo poneste posero","fut":"porr","ger":"ponendo","part":"posto","subj":"ponga ponga ponga poniamo poniate pongano","imp":"poni ponete"},"durre":{"pres":"duco duci duce duciamo ducete ducono","impf":"ducevo ducevi duceva ducevamo ducevate ducevano","perf":"dussi ducesti dusse ducemmo duceste dussero","fut":"durr","ger":"ducendo","part":"dotto","subj":"duca duca duca duciamo duciate ducano","imp":"duci ducete"},"trarre":{"pres":"traggo trai trae traiamo traete traggono","impf":"traevo traevi traeva traevamo traevate traevano","perf":"trassi traesti trasse traemmo traeste trassero","fut":"trarr","ger":"traendo","part":"tratto","subj":"tragga tragga tragga traiamo traiate traggano"},"sciogliere":{"pres":"sciolgo sciogli scioglie sciogliamo sciogliete sciolgono","subj":"sciolga sciolga sciolga sciogliamo sciogliate sciolgano"},"scegliere":{"pres":"scelgo scegli sceglie scegliamo scegliete scelgono","subj":"scelga scelga scelga scegliamo scegliate scelgano"},"togliere":{"pres":"tolgo togli toglie togliamo togliete tolgono","subj":"tolga tolga tolga togliamo togliate tolgano"},"cogliere":{"pres":"colgo cogli coglie cogliamo cogliete colgono","subj":"colga colga colga cogliamo cogliate colgano"},"sedere":{"pres":"siedo siedi siede sediamo sedete siedono","subj":"sieda sieda sieda sediamo sediate siedano"},"parere":{"pres":"paio pari pare paiamo parete paiono","fut":"parr"},"piacere":{"pres":"piaccio piaci piace piacciamo piacete piacciono"},"tacere":{"pres":"taccio taci tace tacciamo tacete tacciono"},"valere":{"pres":"valgo vali vale valiamo valete valgono","fut":"varr"},"apparire":{"pres":"appaio appari appare appariamo apparite appaiono"},"cuocere":{"pres":"cuocio cuoci cuoce cuociamo cuocete cuociono"},"nuocere":{"pres":"nuoccio nuoci nuoce nuociamo nuocete nuocciono"},"udire":{"pres":"odo odi ode udiamo udite odono","subj":"oda oda oda udiamo udiate odano"}},"_IT_REMOTO":{"prendere":["pres","preso"],"mettere":["mis","messo"],"scrivere":["scriss","scritto"],"leggere":["less","letto"],"vivere":["viss","vissuto"],"chiedere":["chies","chiesto"],"rispondere":["rispos","risposto"],"correre":["cors","corso"],"vincere":["vins","vinto"],"perdere":["pers","perso"],"uccidere":["uccis","ucciso"],"decidere":["decis","deciso"],"chiudere":["chius","chiuso"],"nascere":["nacqu","nato"],"conoscere":["conobb","conosciuto"],"crescere":["crebb","cresciuto"],"cadere":["cadd","caduto"],"rompere":["rupp","rotto"],"muovere":["moss","mosso"],"piangere":["pians","pianto"],"giungere":["giuns","giunto"],"porgere":["pors","porto"],"spingere":["spins","spinto"],"dipingere":["dipins","dipinto"],"accendere":["aces","acceso"],"scendere":["sces","sceso"],"difendere":["difes","difeso"],"offendere":["offes","offeso"],"rendere":["res","reso"],"spendere":["spes","speso"],"ridere":["ris","riso"],"dividere":["divis","diviso"],"nascondere":["nascos","nascosto"],"mordere":["mors","morso"],"spegnere":["spens","spento"],"piacere":["piacqu","piaciuto"],"tacere":["tacqu","taciuto"],"valere":["vals","valso"],"parere":["parv","parso"],"cuocere":["coss","cotto"],"discutere":["discuss","discusso"],"esprimere":["espress","espresso"],"apparire":["apparv","apparso"],"sciogliere":["sciols","sciolto"],"scegliere":["scels","scelto"],"togliere":["tols","tolto"],"cogliere":["cols","colto"],"tenere":["tenn","tenuto"],"venire":["venn","venuto"],"volere":["voll","voluto"],"sapere":["sepp","saputo"],"vedere":["vid","visto"],"rimanere":["rimas","rimasto"],"bere":["bevv","bevuto"],"fare":["fec","fatto"],"dire":["diss","detto"],"porre":["pos","posto"],"durre":["duss","dotto"],"trarre":["trass","tratto"],"stringere":["strins","stretto"],"fingere":["fins","finto"],"volgere":["vols","volto"],"sorgere":["sors","sorto"],"scorgere":["scors","scorto"],"assumere":["assuns","assunto"],"redimere":["redens","redento"],"uccidere ":["uccis","ucciso"],"fondere":["fus","fuso"],"invadere":["invas","invaso"],"evadere":["evas","evaso"],"persuadere":["persuas","persuaso"],"radere":["ras","raso"],"ledere":["les","leso"],"conquidere":["conquis","conquiso"],"affiggere":["affiss","affisso"],"friggere":["friss","fritto"],"reggere":["ress","retto"],"proteggere":["protess","protetto"],"distruggere":["distruss","distrutto"],"struggere":["struss","strutto"],"trafiggere":["trafiss","trafitto"],"sconfiggere":["sconfiss","sconfitto"],"mungere":["muns","munto"],"pungere":["puns","punto"],"ungere":["uns","unto"],"torcere":["tors","torto"]},"_IT_PART":{"aprire":"aperto","offrire":"offerto","coprire":"coperto","soffrire":"sofferto","morire":"morto","essere":"stato","scoprire":"scoperto","ricoprire":"ricoperto"},"_IT_PREFIXOS":["ri","com","con","per","pro","am","ap","pre","di","sor","ac","sop","trat","ot","man","sos","dis","ap","ad","in","e","s","de","pos","sup","es","im","op","trasm","sotto","inter","contrad","contraf","sottom","tras","ab","a","o","re","sod","contro","intro","pro","se","con","estra","di","de","at","con","pre","bene","male","sovra","sopra"],"_IT_ISC":{"__set__":["abolire","aderire","agire","ammonire","arricchire","attribuire","bandire","capire","chiarire","colpire","condire","contribuire","costruire","custodire","definire","digerire","diminuire","distribuire","esaurire","eseguire","fallire","ferire","finire","fiorire","fornire","garantire","gestire","gradire","guarire","impallidire","impedire","inghiottire","inserire","intuire","istruire","largire","nutrire","obbedire","percepire","perire","preferire","proibire","pulire","punire","reagire","restituire","riferire","seppellire","smarrire","sostituire","sparire","spedire","stabilire","stupire","suggerire","tradire","trasferire","ubbidire","unire","zittire"]},"_IT_ESSERE":{"__set__":["accadere","andare","apparire","arrivare","cadere","correre","crescere","divenire","diventare","entrare","essere","fuggire","giungere","morire","nascere","partire","restare","rimanere","ritornare","salire","scendere","sembrare","sorgere","sparire","stare","succedere","tornare","uscire","venire"]},"_IT_PREP":{"__set__":["a","agli","ai","al","alla","alle","che","come","con","contro","da","dal","dalla","degli","dei","del","della","delle","dello","di","e","fra","in","negli","nei","nel","nella","nelle","o","per","senza","sopra","sotto","su","sul","sulla","tra","verso"]},"_FR_IRREG":{"être":{"pres":"suis es est sommes êtes sont","impf":"ét","ps":["f","u"],"fut":"ser","subj":"sois sois soit soyons soyez soient","part":"été","ger":"étant","imp":"sois soyez"},"avoir":{"pres":"ai as a avons avez ont","impf":"av","ps":["e","u"],"fut":"aur","subj":"aie aies ait ayons ayez aient","part":"eu","ger":"ayant","imp":"aie ayez"},"aller":{"pres":"vais vas va allons allez vont","fut":"ir","subj":"aille ailles aille allions alliez aillent","imp":"va allez"},"faire":{"pres":"fais fais fait faisons faites font","impf":"fais","ps":["f","i"],"fut":"fer","subj":"fasse fasses fasse fassions fassiez fassent","part":"fait","ger":"faisant","imp":"fais faites"},"dire":{"pres":"dis dis dit disons dites disent","impf":"dis","ps":["d","i"],"part":"dit","ger":"disant","imp":"dis dites"},"venir":{"pres":"viens viens vient venons venez viennent","ps":["v","in"],"fut":"viendr","subj":"vienne viennes vienne venions veniez viennent","part":"venu"},"tenir":{"pres":"tiens tiens tient tenons tenez tiennent","ps":["t","in"],"fut":"tiendr","subj":"tienne tiennes tienne tenions teniez tiennent","part":"tenu"},"pouvoir":{"pres":"peux peux peut pouvons pouvez peuvent","ps":["p","u"],"fut":"pourr","subj":"puisse puisses puisse puissions puissiez puissent","part":"pu"},"vouloir":{"pres":"veux veux veut voulons voulez veulent","ps":["voul","u"],"fut":"voudr","subj":"veuille veuilles veuille voulions vouliez veuillent","part":"voulu","imp":"veuille veuillez"},"savoir":{"pres":"sais sais sait savons savez savent","ps":["s","u"],"fut":"saur","subj":"sache saches sache sachions sachiez sachent","part":"su","ger":"sachant","imp":"sache sachez"},"devoir":{"pres":"dois dois doit devons devez doivent","ps":["d","u"],"fut":"devr","subj":"doive doives doive devions deviez doivent","part":"dû"},"voir":{"pres":"vois vois voit voyons voyez voient","ps":["v","i"],"fut":"verr","subj":"voie voies voie voyions voyiez voient","part":"vu"},"prendre":{"pres":"prends prends prend prenons prenez prennent","ps":["pr","i"],"subj":"prenne prennes prenne prenions preniez prennent","part":"pris"},"mettre":{"pres":"mets mets met mettons mettez mettent","ps":["m","i"],"part":"mis"},"croire":{"pres":"crois crois croit croyons croyez croient","ps":["cr","u"],"subj":"croie croies croie croyions croyiez croient","part":"cru"},"boire":{"pres":"bois bois boit buvons buvez boivent","ps":["b","u"],"subj":"boive boives boive buvions buviez boivent","part":"bu"},"écrire":{"pres":"écris écris écrit écrivons écrivez écrivent","ps":["écriv","i"],"part":"écrit"},"lire":{"pres":"lis lis lit lisons lisez lisent","ps":["l","u"],"part":"lu"},"rire":{"pres":"ris ris rit rions riez rient","ps":["r","i"],"part":"ri"},"suivre":{"pres":"suis suis suit suivons suivez suivent","ps":["suiv","i"],"part":"suivi"},"vivre":{"pres":"vis vis vit vivons vivez vivent","ps":["véc","u"],"part":"vécu"},"connaître":{"pres":"connais connais connaît connaissons connaissez connaissent","ps":["conn","u"],"part":"connu"},"paraître":{"pres":"parais parais paraît paraissons paraissez paraissent","ps":["par","u"],"part":"paru"},"naître":{"pres":"nais nais naît naissons naissez naissent","ps":["naqu","i"],"part":"né"},"plaire":{"pres":"plais plais plaît plaisons plaisez plaisent","ps":["pl","u"],"part":"plu"},"taire":{"pres":"tais tais tait taisons taisez taisent","ps":["t","u"],"part":"tu"},"mourir":{"pres":"meurs meurs meurt mourons mourez meurent","ps":["mour","u"],"fut":"mourr","subj":"meure meures meure mourions mouriez meurent","part":"mort"},"courir":{"pres":"cours cours court courons courez courent","ps":["cour","u"],"fut":"courr","part":"couru"},"fuir":{"pres":"fuis fuis fuit fuyons fuyez fuient","ps":["fu","i"],"subj":"fuie fuies fuie fuyions fuyiez fuient","part":"fui"},"acquérir":{"pres":"acquiers acquiers acquiert acquérons acquérez acquièrent","ps":["acqu","i"],"fut":"acquerr","subj":"acquière acquières acquière acquérions acquériez acquièrent","part":"acquis"},"recevoir":{"pres":"reçois reçois reçoit recevons recevez reçoivent","ps":["reç","u"],"fut":"recevr","subj":"reçoive reçoives reçoive recevions receviez reçoivent","part":"reçu"},"valoir":{"pres":"vaux vaux vaut valons valez valent","ps":["val","u"],"fut":"vaudr","subj":"vaille vailles vaille valions valiez vaillent","part":"valu"},"falloir":{"pres":"faut faut faut faut faut faut","ps":["fall","u"],"fut":"faudr","part":"fallu"},"asseoir":{"pres":"assieds assieds assied asseyons asseyez asseyent","ps":["ass","i"],"fut":"assiér","part":"assis"},"vaincre":{"pres":"vaincs vaincs vainc vainquons vainquez vainquent","ps":["vainqu","i"],"part":"vaincu"},"conclure":{"pres":"conclus conclus conclut concluons concluez concluent","ps":["concl","u"],"part":"conclu"},"résoudre":{"pres":"résous résous résout résolvons résolvez résolvent","ps":["résol","u"],"part":"résolu"},"envoyer":{"fut":"enverr"},"ouvrir":{"part":"ouvert"},"offrir":{"part":"offert"},"couvrir":{"part":"couvert"},"souffrir":{"part":"souffert"},"cueillir":{"fut":"cueiller"}},"_FR_COMPOSTOS":{"venir":["con","de","inter","pré","pro","re","sou","sur","ad","par","contre","sur"],"tenir":["ap","con","dé","ob","main","re","sou","abs","entre","at"],"prendre":["com","ap","re","sur","entre","dé","é"],"mettre":["ad","com","dé","o","per","pro","re","sou","trans","ad","s'en"],"faire":["dé","re","satis","contre","par","sur"],"dire":["contre","inter","pré","re","mé"],"voir":["pré","re","entre","pour"],"écrire":["dé","ins","pres","pros","sous","trans","ré"],"suivre":["pour","pour"],"vivre":["re","sur"],"connaître":["re","mé"],"paraître":["ap","com","dis","re"],"courir":["ac","con","dis","par","re","se","en"],"mourir":[],"fuir":["en","s'en"],"recevoir":[],"ouvrir":["ré","entr"],"couvrir":["dé","re","re"],"offrir":[],"croire":[],"battre":["com","dé","a","re","s'"],"rompre":["cor","inter"],"conclure":["ex","in"]},"_FR_DOBRA":{"__set__":["appeler","cacheter","feuilleter","ficeler","jeter","niveler","projeter","rappeler","rejeter","renouveler","épeler","étinceler"]},"_FR_TROIS_IR":{"__set__":["accueillir","acquérir","appartenir","assaillir","bouillir","conquérir","consentir","contenir","convenir","courir","couvrir","cueillir","desservir","devenir","dormir","découvrir","détenir","endormir","enfuir","entretenir","faillir","fuir","intervenir","maintenir","mentir","mourir","obtenir","offrir","ouvrir","partir","parvenir","pressentir","provenir","prévenir","recouvrir","recueillir","repartir","requérir","ressentir","ressortir","retenir","revenir","sentir","servir","sortir","souffrir","soutenir","souvenir","subvenir","survenir","tenir","tressaillir","venir","vêtir"]},"_FR_ETRE":{"__set__":["aller","arriver","descendre","devenir","entrer","intervenir","monter","mourir","naître","partir","parvenir","passer","rester","retourner","revenir","sortir","tomber","venir"]},"_FR_PREP":{"__set__":["après","au","aux","avant","avec","chez","comme","contre","d'","dans","de","depuis","des","devant","du","en","entre","et","jusqu","ou","par","pour","que","sans","sous","sur","vers","à"]},"_EN_IRREG":{"arise":["arose","arisen"],"awake":["awoke","awoken"],"be":["was","been"],"bear":["bore","borne"],"beat":["beat","beaten"],"become":["became","become"],"begin":["began","begun"],"bend":["bent","bent"],"bind":["bound","bound"],"bite":["bit","bitten"],"bleed":["bled","bled"],"blow":["blew","blown"],"break":["broke","broken"],"breed":["bred","bred"],"bring":["brought","brought"],"build":["built","built"],"burn":["burnt","burnt"],"burst":["burst","burst"],"buy":["bought","bought"],"cast":["cast","cast"],"catch":["caught","caught"],"choose":["chose","chosen"],"cling":["clung","clung"],"come":["came","come"],"cost":["cost","cost"],"creep":["crept","crept"],"cut":["cut","cut"],"deal":["dealt","dealt"],"dig":["dug","dug"],"do":["did","done"],"draw":["drew","drawn"],"dream":["dreamt","dreamt"],"drink":["drank","drunk"],"drive":["drove","driven"],"dwell":["dwelt","dwelt"],"eat":["ate","eaten"],"fall":["fell","fallen"],"feed":["fed","fed"],"feel":["felt","felt"],"fight":["fought","fought"],"find":["found","found"],"flee":["fled","fled"],"fling":["flung","flung"],"fly":["flew","flown"],"forbid":["forbade","forbidden"],"forget":["forgot","forgotten"],"forgive":["forgave","forgiven"],"forsake":["forsook","forsaken"],"freeze":["froze","frozen"],"get":["got","got"],"give":["gave","given"],"go":["went","gone"],"grind":["ground","ground"],"grow":["grew","grown"],"hang":["hung","hung"],"have":["had","had"],"hear":["heard","heard"],"hide":["hid","hidden"],"hit":["hit","hit"],"hold":["held","held"],"hurt":["hurt","hurt"],"keep":["kept","kept"],"kneel":["knelt","knelt"],"know":["knew","known"],"lay":["laid","laid"],"lead":["led","led"],"lean":["leant","leant"],"leap":["leapt","leapt"],"learn":["learnt","learnt"],"leave":["left","left"],"lend":["lent","lent"],"let":["let","let"],"lie":["lay","lain"],"light":["lit","lit"],"lose":["lost","lost"],"make":["made","made"],"mean":["meant","meant"],"meet":["met","met"],"pay":["paid","paid"],"put":["put","put"],"quit":["quit","quit"],"read":["read","read"],"rend":["rent","rent"],"rid":["rid","rid"],"ride":["rode","ridden"],"ring":["rang","rung"],"rise":["rose","risen"],"run":["ran","run"],"say":["said","said"],"see":["saw","seen"],"seek":["sought","sought"],"sell":["sold","sold"],"send":["sent","sent"],"set":["set","set"],"sew":["sewed","sewn"],"shake":["shook","shaken"],"shed":["shed","shed"],"shine":["shone","shone"],"shoot":["shot","shot"],"show":["showed","shown"],"shrink":["shrank","shrunk"],"shut":["shut","shut"],"sing":["sang","sung"],"sink":["sank","sunk"],"sit":["sat","sat"],"slay":["slew","slain"],"sleep":["slept","slept"],"slide":["slid","slid"],"sling":["slung","slung"],"smite":["smote","smitten"],"sow":["sowed","sown"],"speak":["spoke","spoken"],"speed":["sped","sped"],"spend":["spent","spent"],"spill":["spilt","spilt"],"spin":["spun","spun"],"spit":["spat","spat"],"split":["split","split"],"spread":["spread","spread"],"spring":["sprang","sprung"],"stand":["stood","stood"],"steal":["stole","stolen"],"stick":["stuck","stuck"],"sting":["stung","stung"],"stink":["stank","stunk"],"stride":["strode","stridden"],"strike":["struck","struck"],"string":["strung","strung"],"strive":["strove","striven"],"swear":["swore","sworn"],"sweep":["swept","swept"],"swell":["swelled","swollen"],"swim":["swam","swum"],"swing":["swung","swung"],"take":["took","taken"],"teach":["taught","taught"],"tear":["tore","torn"],"tell":["told","told"],"think":["thought","thought"],"throw":["threw","thrown"],"thrust":["thrust","thrust"],"tread":["trod","trodden"],"understand":["understood","understood"],"wake":["woke","woken"],"wear":["wore","worn"],"weave":["wove","woven"],"weep":["wept","wept"],"win":["won","won"],"wind":["wound","wound"],"withdraw":["withdrew","withdrawn"],"wring":["wrung","wrung"],"write":["wrote","written"],"overcome":["overcame","overcome"],"undergo":["underwent","undergone"],"undertake":["undertook","undertaken"],"withstand":["withstood","withstood"],"foretell":["foretold","foretold"],"foresee":["foresaw","foreseen"],"mislead":["misled","misled"],"outrun":["outran","outrun"],"overtake":["overtook","overtaken"],"overthrow":["overthrew","overthrown"],"uphold":["upheld","upheld"],"behold":["beheld","beheld"],"beget":["begot","begotten"],"bid":["bade","bidden"],"cleave":["cleft","cleft"],"abide":["abode","abode"],"befall":["befell","befallen"],"beseech":["besought","besought"],"forgo":["forwent","forgone"],"partake":["partook","partaken"],"seethe":["seethed","seethed"],"smell":["smelt","smelt"],"spoil":["spoilt","spoilt"],"wet":["wet","wet"],"upset":["upset","upset"],"bet":["bet","bet"],"broadcast":["broadcast","broadcast"],"forecast":["forecast","forecast"],"shear":["sheared","shorn"],"stave":["stove","stove"],"hew":["hewed","hewn"],"mow":["mowed","mown"],"prove":["proved","proven"]},"_EN_DOBRA":{"__set__":["admit","begin","commit","compel","control","excel","expel","forget","occur","patrol","permit","prefer","propel","rebel","refer","regret","repel","submit","transfer","upset"]},"_EN_PREP":{"__set__":["about","against","among","at","by","for","from","in","into","of","on","over","through","to","under","upon","with"]},"_DE_FORTES":{"backen":["buk","gebacken"],"befehlen":["befahl","befohlen"],"beginnen":["begann","begonnen"],"beißen":["biss","gebissen"],"bergen":["barg","geborgen"],"bersten":["barst","geborsten"],"betrügen":["betrog","betrogen"],"bewegen":["bewog","bewogen"],"biegen":["bog","gebogen"],"bieten":["bot","geboten"],"binden":["band","gebunden"],"bitten":["bat","gebeten"],"blasen":["blies","geblasen"],"bleiben":["blieb","geblieben"],"braten":["briet","gebraten"],"brechen":["brach","gebrochen"],"brennen":["brannte","gebrannt"],"bringen":["brachte","gebracht"],"denken":["dachte","gedacht"],"dringen":["drang","gedrungen"],"empfehlen":["empfahl","empfohlen"],"essen":["aß","gegessen"],"fahren":["fuhr","gefahren"],"fallen":["fiel","gefallen"],"fangen":["fing","gefangen"],"fechten":["focht","gefochten"],"finden":["fand","gefunden"],"flechten":["flocht","geflochten"],"fliegen":["flog","geflogen"],"fliehen":["floh","geflohen"],"fließen":["floss","geflossen"],"fressen":["fraß","gefressen"],"frieren":["fror","gefroren"],"gebären":["gebar","geboren"],"geben":["gab","gegeben"],"gedeihen":["gedieh","gediehen"],"gehen":["ging","gegangen"],"gelingen":["gelang","gelungen"],"gelten":["galt","gegolten"],"genießen":["genoss","genossen"],"geschehen":["geschah","geschehen"],"gewinnen":["gewann","gewonnen"],"gießen":["goss","gegossen"],"gleichen":["glich","geglichen"],"gleiten":["glitt","geglitten"],"graben":["grub","gegraben"],"greifen":["griff","gegriffen"],"haben":["hatte","gehabt"],"halten":["hielt","gehalten"],"hängen":["hing","gehangen"],"hauen":["hieb","gehauen"],"heben":["hob","gehoben"],"heißen":["hieß","geheißen"],"helfen":["half","geholfen"],"kennen":["kannte","gekannt"],"klingen":["klang","geklungen"],"kommen":["kam","gekommen"],"kriechen":["kroch","gekrochen"],"laden":["lud","geladen"],"lassen":["ließ","gelassen"],"laufen":["lief","gelaufen"],"leiden":["litt","gelitten"],"leihen":["lieh","geliehen"],"lesen":["las","gelesen"],"liegen":["lag","gelegen"],"lügen":["log","gelogen"],"meiden":["mied","gemieden"],"messen":["maß","gemessen"],"nehmen":["nahm","genommen"],"nennen":["nannte","genannt"],"pfeifen":["pfiff","gepfiffen"],"preisen":["pries","gepriesen"],"raten":["riet","geraten"],"reiben":["rieb","gerieben"],"reißen":["riss","gerissen"],"reiten":["ritt","geritten"],"rennen":["rannte","gerannt"],"riechen":["roch","gerochen"],"ringen":["rang","gerungen"],"rinnen":["rann","geronnen"],"rufen":["rief","gerufen"],"saufen":["soff","gesoffen"],"schaffen":["schuf","geschaffen"],"scheiden":["schied","geschieden"],"scheinen":["schien","geschienen"],"schelten":["schalt","gescholten"],"schieben":["schob","geschoben"],"schießen":["schoss","geschossen"],"schlafen":["schlief","geschlafen"],"schlagen":["schlug","geschlagen"],"schleichen":["schlich","geschlichen"],"schließen":["schloss","geschlossen"],"schlingen":["schlang","geschlungen"],"schmelzen":["schmolz","geschmolzen"],"schneiden":["schnitt","geschnitten"],"schreiben":["schrieb","geschrieben"],"schreien":["schrie","geschrien"],"schreiten":["schritt","geschritten"],"schweigen":["schwieg","geschwiegen"],"schwimmen":["schwamm","geschwommen"],"schwinden":["schwand","geschwunden"],"schwören":["schwor","geschworen"],"sehen":["sah","gesehen"],"sein":["war","gewesen"],"senden":["sandte","gesandt"],"singen":["sang","gesungen"],"sinken":["sank","gesunken"],"sitzen":["saß","gesessen"],"spinnen":["spann","gesponnen"],"sprechen":["sprach","gesprochen"],"springen":["sprang","gesprungen"],"stechen":["stach","gestochen"],"stehen":["stand","gestanden"],"stehlen":["stahl","gestohlen"],"steigen":["stieg","gestiegen"],"sterben":["starb","gestorben"],"stinken":["stank","gestunken"],"stoßen":["stieß","gestoßen"],"streichen":["strich","gestrichen"],"streiten":["stritt","gestritten"],"tragen":["trug","getragen"],"treffen":["traf","getroffen"],"treiben":["trieb","getrieben"],"treten":["trat","getreten"],"trinken":["trank","getrunken"],"tun":["tat","getan"],"verderben":["verdarb","verdorben"],"vergessen":["vergaß","vergessen"],"verlieren":["verlor","verloren"],"wachsen":["wuchs","gewachsen"],"waschen":["wusch","gewaschen"],"weichen":["wich","gewichen"],"weisen":["wies","gewiesen"],"wenden":["wandte","gewandt"],"werben":["warb","geworben"],"werden":["wurde","geworden"],"werfen":["warf","geworfen"],"wiegen":["wog","gewogen"],"winden":["wand","gewunden"],"wissen":["wusste","gewusst"],"ziehen":["zog","gezogen"],"zwingen":["zwang","gezwungen"],"dürfen":["durfte","gedurft"],"können":["konnte","gekonnt"],"mögen":["mochte","gemocht"],"müssen":["musste","gemusst"],"sollen":["sollte","gesollt"],"wollen":["wollte","gewollt"],"erschrecken":["erschrak","erschrocken"],"hinken":["hinkte","gehinkt"],"stecken":["steckte","gesteckt"]},"_DE_PRES3":{"geben":"gibt","nehmen":"nimmt","sehen":"sieht","lesen":"liest","sprechen":"spricht","helfen":"hilft","essen":"isst","treffen":"trifft","werfen":"wirft","sterben":"stirbt","vergessen":"vergisst","fahren":"fährt","tragen":"trägt","schlagen":"schlägt","fallen":"fällt","halten":"hält","laufen":"läuft","schlafen":"schläft","lassen":"lässt","waschen":"wäscht","wachsen":"wächst","stehlen":"stiehlt","empfehlen":"empfiehlt","befehlen":"befiehlt","brechen":"bricht","treten":"tritt","werden":"wird","wissen":"weiß","sein":"ist","haben":"hat","fangen":"fängt","raten":"rät","braten":"brät","graben":"gräbt","laden":"lädt","stoßen":"stößt","messen":"misst","fressen":"frisst","stechen":"sticht","verderben":"verdirbt","werben":"wirbt","schelten":"schilt","gelten":"gilt","bergen":"birgt","gebären":"gebiert","geschehen":"geschieht","können":"kann","dürfen":"darf","mögen":"mag","müssen":"muss","sollen":"soll","wollen":"will","tun":"tut","blasen":"bläst","backen":"bäckt","saufen":"säuft","schaffen":"schafft"},"_DE_SEIN_PRES":["bin","bist","ist","sind","seid","sind"],"_DE_SEP":["entgegen","herunter","hinunter","zusammen","hinüber","vorüber","herauf","heraus","herbei","herein","hervor","hinauf","hinaus","hinein","hinweg","nieder","voraus","vorbei","weiter","zurück","empor","herab","heran","herum","hinab","voran","davon","umher","fort","heim","nach","dazu","auf","aus","bei","dar","ein","her","hin","los","mit","vor","weg","ab","an","zu"],"_DE_INSEP":["be","emp","ent","er","ge","miss","ver","zer","über","unter","wider","hinter"],"_DE_SEIN_AUX":{"__set__":["aufstehen","begegnen","bleiben","eilen","einschlafen","entkommen","erscheinen","fahren","fallen","fliegen","fliehen","folgen","gehen","geschehen","kommen","kriechen","landen","laufen","reisen","reiten","rennen","schwimmen","sein","sinken","springen","steigen","sterben","verschwinden","wachsen","wandern","weichen","werden"]},"_RU_VOG":"аеёиоуыэюя","_RU_SIB":"гкхжшчщ","_RU_PRES":{"быть":"есть есть есть есть есть есть","идти":"иду идёшь идёт идём идёте идут","ехать":"еду едешь едет едем едете едут","есть":"ем ешь ест едим едите едят","дать":"дам дашь даст дадим дадите дадут","хотеть":"хочу хочешь хочет хотим хотите хотят","мочь":"могу можешь может можем можете могут","бежать":"бегу бежишь бежит бежим бежите бегут","жить":"живу живёшь живёт живём живёте живут","брать":"беру берёшь берёт берём берёте берут","звать":"зову зовёшь зовёт зовём зовёте зовут","ждать":"жду ждёшь ждёт ждём ждёте ждут","рвать":"рву рвёшь рвёт рвём рвёте рвут","писать":"пишу пишешь пишет пишем пишете пишут","казать":"кажу кажешь кажет кажем кажете кажут","резать":"режу режешь режет режем режете режут","искать":"ищу ищешь ищет ищем ищете ищут","плакать":"плачу плачешь плачет плачем плачете плачут","вязать":"вяжу вяжешь вяжет вяжем вяжете вяжут","слать":"шлю шлёшь шлёт шлём шлёте шлют","петь":"пою поёшь поёт поём поёте поют","мыть":"мою моешь моет моем моете моют","крыть":"крою кроешь кроет кроем кроете кроют","взять":"возьму возьмёшь возьмёт возьмём возьмёте возьмут","нять":"ниму нимешь нимет нимем нимете нимут","начать":"начну начнёшь начнёт начнём начнёте начнут","мереть":"мру мрёшь мрёт мрём мрёте мрут","стать":"стану станешь станет станем станете станут","сесть":"сяду сядешь сядет сядем сядете сядут","лечь":"лягу ляжешь ляжет ляжем ляжете лягут","класть":"кладу кладёшь кладёт кладём кладёте кладут","красть":"краду крадёшь крадёт крадём крадёте крадут","вести":"веду ведёшь ведёт ведём ведёте ведут","нести":"несу несёшь несёт несём несёте несут","везти":"везу везёшь везёт везём везёте везут","расти":"расту растёшь растёт растём растёте растут","спасти":"спасу спасёшь спасёт спасём спасёте спасут","печь":"пеку печёшь печёт печём печёте пекут","беречь":"берегу бережёшь бережёт бережём бережёте берегут","течь":"теку течёшь течёт течём течёте текут","влечь":"влеку влечёшь влечёт влечём влечёте влекут","жечь":"жгу жжёшь жжёт жжём жжёте жгут","спать":"сплю спишь спит спим спите спят","стоять":"стою стоишь стоит стоим стоите стоят","бояться":"боюсь боишься боится боимся боитесь боятся","гнать":"гоню гонишь гонит гоним гоните гонят","деть":"дену денешь денет денем денете денут","петь ":"","пить":"пью пьёшь пьёт пьём пьёте пьют","бить":"бью бьёшь бьёт бьём бьёте бьют","лить":"лью льёшь льёт льём льёте льют","шить":"шью шьёшь шьёт шьём шьёте шьют","гнить":"гнию гниёшь гниёт гниём гниёте гниют","плыть":"плыву плывёшь плывёт плывём плывёте плывут","давать":"даю даёшь даёт даём даёте дают","ставать":"стаю стаёшь стаёт стаём стаёте стают","знавать":"знаю знаёшь знаёт знаём знаёте знают","сосать":"сосу сосёшь сосёт сосём сосёте сосут","лгать":"лгу лжёшь лжёт лжём лжёте лгут"},"_RU_CONJ2":{"__set__":["блестеть","болеть","вертеть","веть","видеть","визжать","висеть","ворчать","глядеть","гореть","держать","дрожать","дышать","жужжать","зависеть","звенеть","звучать","кипеть","кричать","лежать","лететь","молчать","мчаться","мычать","ненавидеть","обидеть","пищать","пыхтеть","рычать","свистеть","сидеть","скрипеть","слышать","смотреть","сопеть","стучать","терпеть","торчать","трещать","храпеть","хрипеть","шуметь"]},"_RU_PASSADO":{"идти":["шёл","шла","шло","шли"],"мочь":["мог","могла","могло","могли"],"нести":["нёс","несла","несло","несли"],"вести":["вёл","вела","вело","вели"],"везти":["вёз","везла","везло","везли"],"расти":["рос","росла","росло","росли"],"печь":["пёк","пекла","пекло","пекли"],"беречь":["берёг","берегла","берегло","берегли"],"течь":["тёк","текла","текло","текли"],"лечь":["лёг","легла","легло","легли"],"жечь":["жёг","жгла","жгло","жгли"],"влечь":["влёк","влекла","влекло","влекли"],"сесть":["сел","села","село","сели"],"есть":["ел","ела","ело","ели"],"мереть":["мер","мерла","мерло","мерли"],"спасти":["спас","спасла","спасло","спасли"],"грести":["грёб","гребла","гребло","гребли"],"цвести":["цвёл","цвела","цвело","цвели"],"мести":["мёл","мела","мело","мели"],"плести":["плёл","плела","плело","плели"],"класть":["клал","клала","клало","клали"],"красть":["крал","крала","крало","крали"]},"_RU_PREF":["пере","разо","подо","пред","при","про","ото","обо","раз","рас","под","над","воз","вос","по","вы","за","на","со","от","об","до","из","ис","во","вз","вс","у","с","о","в"],"_RU_IMPERF_BASE":["ходить","носить","водить","возить","летать","бегать","плывать","лезать","езжать","ползать","вать","ывать","ивать","давать","бывать","ставать","знавать","ходиться"],"_RU_PERF_SIMPLES":{"__set__":["бросить","взять","дать","деть","кончить","купить","лечь","пасть","простить","пустить","решить","сесть","сказать","стать","явиться"]},"_EL_VOGAIS":"αεηιουωάέήίόύώϊϋΐΰ","_EL_ACENTO":{"__dict__":[[940,945],[941,949],[942,951],[943,953],[972,959],[973,965],[974,969],[912,970],[944,971]]},"_EL_COM_ACENTO":{"α":"ά","ε":"έ","η":"ή","ι":"ί","ο":"ό","υ":"ύ","ω":"ώ","ϊ":"ΐ","ϋ":"ΰ"},"_EL_TIPO_B":{"__set__":["αγνοώ","αδικώ","αμελώ","απορώ","αποχωρώ","αρνούμαι","αφαιρώ","βοηθώ","διαιρώ","εξηγώ","επαινώ","ευχαριστώ","ζητώ","ζω","θαρρώ","θεωρώ","θρηνώ","καλώ","κινώ","λυπώ","μπορώ","νικώ","οδηγώ","ομολογώ","οφείλω","παρακαλώ","παρατηρώ","ποθώ","προσπαθώ","προχωρώ","στερώ","συγχωρώ","συζητώ","συμπαθώ","τηρώ","υπακούω","χωρώ","ωφελώ"]},"_EL_IMPF":{"λέω":"έλεγ","τρώω":"έτρωγ","ακούω":"άκουγ","πάω":"πήγαιν","κλαίω":"έκλαιγ","φταίω":"έφταιγ","καίω":"έκαιγ","είμαι":null,"έχω":"είχ"},"_JA_LINHAS":{"う":"わいうえお","く":"かきくけこ","ぐ":"がぎぐげご","す":"さしすせそ","つ":"たちつてと","ぬ":"なにぬねの","ぶ":"ばびぶべぼ","む":"まみむめも","る":"らりるれろ"},"_JA_ICHIDAN_KANJI":{"__set__":["似る","出る","寝る","射る","居る","干る","得る","来る","煮る","着る","経る","見る"]},"_JA_I_E":{"__set__":["い","え","き","ぎ","け","げ","し","じ","せ","ぜ","ち","ぢ","て","で","に","ね","ひ","び","ぴ","へ","べ","ぺ","み","め","り","れ"]},"_JA_GODAN_EXC":{"__set__":["入る","切る","参る","喋る","嘲る","帰る","捻る","握る","散る","減る","湿る","滑る","焦る","照る","知る","練る","罵る","茂る","要る","走る","蹴る","遮る","限る","陥る"]},"_KO_BASE":44032,"_KO_D":{"__set__":["걷","긷","깨닫","듣","묻","붇","싣"]},"_KO_B_WA":{"__set__":["곱","돕"]},"_KO_B":{"__set__":["가깝","가볍","고맙","괴롭","굽","귀엽","놀랍","눕","더럽","덥","두렵","맵","무겁","무섭","밉","반갑","부드럽","사랑스럽","새롭","쉽","아름답","어렵","외롭","줍","즐겁","춥"]},"_KO_S":{"__set__":["긋","낫","붓","잇","젓","짓"]},"_AR_KAN":["كنت","كنت","كان","كنا","كنتم","كانوا"],"_AR_PASSADOS":{"يحبّ":"أحبّ","يحب":"أحب","يعطي":"أعطى","يرسل":"أرسل","يجيب":"أجاب","يريد":"أراد","يقيم":"أقام","يرى":"رأى","يؤمن":"آمن","يضع":"وضع","يجد":"وجد","يصل":"وصل","يقف":"وقف","يلد":"ولد","يعد":"وعد","يرث":"ورث","يستطيع":"استطاع","يكون":"كان","يجيء":"جاء","يشاء":"شاء","يموت":"مات","ينام":"نام","يخاف":"خاف","يبيع":"باع","يصير":"صار","يأتي":"أتى","يخرج":"خرج","يعلم":"علم","يظهر":"ظهر","يطلب":"طلب","يرجع":"رجع","يسمع":"سمع","يحفظ":"حفظ","يؤمن ":"آمن","يخلّص":"خلّص","يخلص":"خلّص","يطارد":"طارد","يحلّ":"حلّ","يجعل":"جعل","يصنع":"صنع","يبقى":"بقي","ينسى":"نسي","يلقي":"ألقى","يدعو":"دعا","يرمي":"رمى","يبني":"بنى","يمشي":"مشى","يعطى":"أعطى"},"_AR_TASHKIL":{"__re__":"[ً-ْ]"},"ARTIGO_GREGO_MODERNO":{"ὁ":"ο","τοῦ":"του","τῷ":"στον","τόν":"τον","τό":"το","ἡ":"η","τῆς":"της","τῇ":"στην","τήν":"την","οἱ":"οι","τῶν":"των","τοῖς":"στους","τούς":"τους","τά":"τα","αἱ":"οι","ταῖς":"στις","τάς":"τις"},"_CASO_ARTIGO":{"ὁ":"nominative","ἡ":"nominative","οἱ":"nominative","αἱ":"nominative","τοῦ":"genitive","τῆς":"genitive","τῶν":"genitive","τῷ":"dative","τῇ":"dative","τοῖς":"dative","ταῖς":"dative","τόν":"accusative","τήν":"accusative","τούς":"accusative","τάς":"accusative"},"ELISAO_MARCAS":"᾽’'ʼ̓","ELISOES":{"δι":"διά","ἀπ":"ἀπό","ἀφ":"ἀπό","ἐπ":"ἐπί","ἐφ":"ἐπί","κατ":"κατά","καθ":"κατά","μετ":"μετά","μεθ":"μετά","παρ":"παρά","ὑπ":"ὑπό","ὑφ":"ὑπό","ἀντ":"ἀντί","ἀνθ":"ἀντί","ἀμφ":"ἀμφί","ἀλλ":"ἀλλά","δ":"δέ","τ":"τε","οὐδ":"οὐδέ","μηδ":"μηδέ","ἀν":"ἀνά","γ":"γε","ἐστ":"ἐστί","οὔτ":"οὔτε","μήτ":"μήτε","ἵν":"ἵνα","ταῦτ":"ταῦτα","τοῦτ":"τοῦτο"}},"cls":{"Lingua":{"codigo":"","art_com_possessivo":true,"art_com_proprio":false,"cabeca":"primeira","negacoes":[],"artigos":null,"artigo_inicial":null,"adj_depois":false,"antepostos":{"__set__":[]},"atonos":{},"atonos_acus":{"__set__":[]},"objeto_antes":false,"sem_artigo":false,"prefixo_artigo":"","estar":null,"em_entrar":null,"adverbiais":{},"fixas":{},"uns_outros":null,"artigo_subst":{},"fsubj":"pres"},"LinguaPadrao":{},"LinguaRomanica":{"adj_depois":true,"SER":null,"ESTAR":null,"TENDO":"","QUE_SUBJ":"que","QUE_REL":"que","reflexivos":[],"TEMPO_PASSIVA":{"aor":"perf","perf":"perf"}},"LinguaES":{"codigo":"es","atonos_acus":{"__set__":["la","las","lo","los"]},"art_com_possessivo":false,"SER":"ser","ESTAR":"estar","TENDO":"habiendo","negacoes":["no"],"artigos":["el","la","los","las"],"artigo_inicial":"(el|la|los|las) ","reflexivos":["me","te","se","nos","os","se"],"antepostos":{"__set__":["alguna","algunas","alguno","algunos","ambos","antigua","antiguas","antiguo","antiguos","aquel","aqueles","breve","breves","buena","buenas","bueno","buenos","cada","cadas","cierta","ciertas","cierto","ciertos","cualquier","cualquieres","cuanta","cuantas","cuanto","cuantos","demases","demás","ese","eses","este","estes","grande","grandes","larga","largas","largo","largos","mala","malas","malo","malos","mera","meras","mero","meros","mi","mis","misma","mismas","mismo","mismos","mucha","muchas","mucho","muchos","ninguna","ningunas","ninguno","ningunos","nuestra","nuestras","nuestro","nuestros","nueva","nuevas","nuevo","nuevos","otra","otras","otro","otros","pequeña","pequeñas","pequeño","pequeños","plena","plenas","pleno","plenos","pobre","pobres","poca","pocas","poco","pocos","primera","primeras","primero","primeros","propia","propias","propio","propios","santa","santas","santo","santos","segunda","segundas","segundo","segundos","su","suma","sumas","sumo","sumos","sus","tal","tales","tanta","tantas","tanto","tantos","tercera","terceras","tercero","terceros","toda","todas","todo","todos","tu","tus","varios","vieja","viejas","viejo","viejos","vuestra","vuestras","vuestro","vuestros","última","últimas","último","últimos","única","únicas","único","únicos"]},"estar":"estar","em_entrar":"en","adverbiais":{"τέλος":"por fin","ἀρχήν":"al principio"},"fixas":{"ταῦτα":"estas cosas","τοῦτο":"esto","ἐκεῖνα":"aquellas cosas","ἐκεῖνο":"aquello","τάδε":"estas cosas","τόδε":"esto"},"uns_outros":{"uns":["uno","una","unos","unas"],"outros":["otro","otra","otros","otras"],"ele":["él","ella","ellos","ellas"]},"atonos":{"me":"me","a mí":"me","te":"te","a ti":"te","nos":"nos","a nosotros":"nos","os":"os","a vosotros":"os","a él":"le","a ella":"le","a ellos":"les","a ellas":"les","él":"lo","ella":"la","ellos":"los","ellas":"las"},"_FEM":{"__set__":["arte","base","calle","canción","carne","certidumbre","clase","col","corriente","costumbre","cumbre","cárcel","estación","fase","fe","fiebre","flor","frase","frente","fuente","gente","gloria","hambre","hiel","imagen","juventud","lección","ley","llave","lumbre","luz","madre","mano","mente","miel","mies","muchedumbre","muerte","mujer","multitud","nación","nave","nieve","noche","nupcias","opinión","orden","parte","pasión","paz","piel","podredumbre","prisión","quietud","razón","red","región","religión","sal","salud","sangre","sed","serpiente","servidumbre","sien","simiente","suerte","tarde","tinieblas","torre","tribu","vez","virtud","visión","voz"]},"_MASC":{"__set__":["aroma","atleta","axioma","carisma","cisma","clima","cometa","corazón","diadema","dilema","diploma","dogma","drama","déspota","día","emblema","enigma","esquema","estigma","fantasma","guía","hipócrita","idioma","idiota","lema","mapa","mar","monarca","pan","papa","patriarca","pirata","planeta","poema","poeta","prisma","problema","profeta","programa","sistema","sol","síntoma","tema","teorema","tetrarca"]}},"LinguaIT":{"atonos_acus":{"__set__":["la","li","lo"]},"codigo":"it","SER":"essere","ESTAR":null,"TENDO":"avendo","QUE_SUBJ":"che","QUE_REL":"che","negacoes":["non"],"artigos":["il","la","i","le"],"artigo_inicial":"(il|lo|la|i|gli|le) |l'","reflexivos":["mi","ti","si","ci","vi","si"],"em_entrar":"in","adverbiais":{"τέλος":"infine","ἀρχήν":"all'inizio"},"fixas":{"ταῦτα":"queste cose","τοῦτο":"questo","ἐκεῖνα":"quelle cose","ἐκεῖνο":"quello","τάδε":"queste cose","τόδε":"questo"},"uns_outros":{"uns":["uno","una","alcuni","alcune"],"outros":["l'altro","l'altra","altri","altre"],"ele":["egli","ella","essi","esse"]},"artigo_subst":{"il":"colui","la":"colei","i":"coloro","le":"coloro","lo":"colui","gli":"coloro"},"atonos":{"mi":"mi","a me":"mi","ti":"ti","a te":"ti","ci":"ci","a noi":"ci","vi":"vi","a voi":"vi","a lui":"gli","a lei":"le","lui":"lo","lei":"la","loro":"li"},"_FEM":{"__set__":["arte","canzone","carne","chiave","città","classe","corrente","croce","fame","febbre","fede","fonte","fronte","gente","gioventù","gratitudine","immagine","legge","lezione","lode","luce","madre","mano","mente","moglie","moltitudine","morte","nave","nazione","neve","notte","opinione","origine","pace","parte","passione","pelle","prigione","radice","ragione","regione","religione","salute","schiavitù","serie","serpe","sete","solitudine","sorgente","sorte","specie","stagione","superficie","torre","tribù","virtù","visione","voce","volta"]},"_MASC":{"__set__":["aroma","assioma","atleta","carisma","clima","cometa","cuore","despota","diadema","dilemma","dio","diploma","dogma","dramma","emblema","enigma","fantasma","fiore","fratello","giorno","idioma","idiota","ipocrita","mare","monarca","padre","pane","papa","patriarca","pianeta","pirata","poema","poeta","prisma","problema","profeta","programma","re","schema","scisma","sintomo","sistema","sole","stigma","tema","teorema","tetrarca"]},"antepostos":{"__set__":["alcuna","alcune","alcuni","alcuno","altra","altre","altri","altro","amba","ambe","ambi","ambo","antica","antiche","antici","antico","bella","belle","belli","bello","breve","brevi","buona","buone","buoni","buono","cattiva","cattive","cattivi","cattivo","certa","certe","certi","certo","grande","grandi","lunga","lunghe","lunghi","lungo","mera","mere","meri","mero","mia","mie","miei","mio","molta","molti","molto","nessuna","nessune","nessuni","nessuno","nostra","nostre","nostri","nostro","nuova","nuove","nuovi","nuovo","ogni","piccola","piccole","piccoli","piccolo","piena","piene","pieni","pieno","poca","poche","pochi","poco","povera","povere","poveri","povero","prima","prime","primi","primo","propri","propria","proprie","proprio","qualche","qualchi","quanta","quante","quanti","quanto","quella","quelle","quelli","quello","questa","queste","questi","questo","santa","sante","santi","santo","seconda","seconde","secondi","secondo","somma","somme","sommi","sommo","stessa","stesse","stessi","stesso","sua","sue","suo","suoi","tale","tali","tanta","tante","tanti","tanto","terza","terze","terzi","terzo","tua","tue","tuo","tuoi","tutta","tutte","tutti","tutto","ultima","ultime","ultimi","ultimo","unica","uniche","unichi","unico","vari","vecchi","vecchia","vecchie","vecchio","vostra","vostre","vostri","vostro"]}},"LinguaFR":{"codigo":"fr","atonos_acus":{"__set__":["la","le","les"]},"art_com_possessivo":false,"SER":"être","ESTAR":null,"TENDO":"ayant","QUE_SUBJ":"que","QUE_REL":"qui","negacoes":["ne","n'","pas"],"artigos":["le","la","les","les"],"artigo_inicial":"(le|la|les) |l'","reflexivos":["me","te","se","nous","vous","se"],"em_entrar":"dans","adverbiais":{"τέλος":"enfin","ἀρχήν":"au début"},"fixas":{"ταῦτα":"ces choses","τοῦτο":"cela","ἐκεῖνα":"ces choses-là","ἐκεῖνο":"cela","τάδε":"ces choses","τόδε":"ceci"},"uns_outros":{"uns":["l'un","l'une","les uns","les unes"],"outros":["l'autre","l'autre","les autres","les autres"],"ele":["il","elle","ils","elles"]},"artigo_subst":{"le":"celui","la":"celle","les":"ceux"},"atonos":{"me":"me","moi":"me","à moi":"me","te":"te","toi":"te","à toi":"te","nous":"nous","à nous":"nous","vous":"vous","à vous":"vous","à lui":"lui","à elle":"lui","à eux":"leur","à elles":"leur","lui":"le","elle":"la","eux":"les","elles":"les"},"_FEM":{"__set__":["chair","chaleur","cité","clef","clé","couleur","cour","croix","dent","douleur","erreur","faim","femme","fille","fin","fleur","foi","fois","forêt","gent","hauteur","humeur","image","largeur","loi","longueur","lumière","main","mer","mort","mère","nation","nef","nuit","odeur","opinion","paix","parole","part","passion","peur","prison","profondeur","raison","religion","région","saison","soif","source","sueur","sœur","terre","tour","valeur","vie","ville","vision","voix","âme"]},"_MASC":{"__set__":["ange","athlète","athée","axiome","climat","comète","cœur","despote","dieu","dilemme","dogme","drame","emblème","fantôme","frère","génie","homme","hypocrite","idiot","lycée","marin","monarque","monde","musée","navire","nombre","pain","pape","patriarche","peuple","pirate","planète","poème","poète","prisme","problème","programme","prophète","pygmée","père","rivage","roi","sacrifice","scarabée","schéma","signe","silence","siècle","soldat","soleil","stigmate","symptôme","système","temple","thème","théorème","trophée","tétrarque","verbe"]},"antepostos":{"__set__":["ambo","amboe","amboes","ambos","ancien","ancienne","anciennes","anciens","aucun","aucune","aucunes","aucuns","autre","autres","beau","beaux","belle","belles","bon","bonne","bonnes","bons","bref","brefe","brefes","brefs","ce","certain","certaine","certaines","certains","ces","cet","cets","cette","cettes","chaque","chaques","dernier","derniers","dernière","dernières","grand","grande","grandes","grands","gros","grosse","grosses","haut","haute","hautes","hauts","jeune","jeunes","long","longs","longue","longues","ma","mauvais","mauvaise","mauvaises","mes","mon","même","mêmes","nos","notre","nouveau","nouveaux","nouvelle","nouvelles","pauvre","pauvres","petit","petite","petites","petits","plusieurs","plusieurse","plusieurses","premier","premiers","première","premières","pur","pure","pures","purs","quelque","quelques","sa","saint","sainte","saintes","saints","second","seconde","secondes","seconds","ses","seul","seulle","seulles","seuls","son","ta","tant","tante","tantes","tants","tel","telle","telles","tels","tes","ton","tout","toute","toutes","touts","troisième","troisièmes","vieille","vieilles","vieux","vos","votre"]}},"LinguaEN":{"codigo":"en","negacoes":["not"],"artigos":["the","the","the","the"],"artigo_inicial":"(the|a|an) ","art_com_possessivo":false,"em_entrar":"into","adverbiais":{"τέλος":"finally","ἀρχήν":"at first"},"fixas":{"ταῦτα":"these things","τοῦτο":"this","ἐκεῖνα":"those things","ἐκεῖνο":"that","τάδε":"these things","τόδε":"this"},"uns_outros":{"uns":["one","one","some","some"],"outros":["the other","the other","others","others"],"ele":["he","she","they","they"]},"_IRREG_PL":{"man":"men","woman":"women","child":"children","foot":"feet","tooth":"teeth","mouse":"mice","goose":"geese","ox":"oxen","person":"people","sheep":"sheep","fish":"fish","deer":"deer","swine":"swine","louse":"lice","die":"dice","brother":"brothers","life":"lives","wife":"wives","knife":"knives","leaf":"leaves","wolf":"wolves","half":"halves","self":"selves","thief":"thieves","loaf":"loaves","calf":"calves","shelf":"shelves","sheaf":"sheaves","staff":"staves","hero":"heroes","potato":"potatoes","tomato":"tomatoes","echo":"echoes"}},"LinguaDE":{"codigo":"de","art_com_possessivo":false,"artigo_subst":{"der":"der,","die":"die,","das":"das,"},"cabeca":"ultima","em_entrar":"in","adverbiais":{"τέλος":"schließlich","ἀρχήν":"anfangs"},"fixas":{"ταῦτα":"dies","τοῦτο":"dies","ἐκεῖνα":"jenes","ἐκεῖνο":"jenes","τάδε":"dies","τόδε":"dies"},"uns_outros":{"uns":["der eine","die eine","die einen","die einen"],"outros":["der andere","die andere","die anderen","die anderen"],"ele":["er","sie","sie","sie"]}},"LinguaRU":{"codigo":"ru","negacoes":["не"],"sem_artigo":true,"adverbiais":{"τέλος":"наконец","ἀρχήν":"сначала"},"fixas":{"ταῦτα":"это","τοῦτο":"это","ἐκεῖνα":"то","ἐκεῖνο":"то","τάδε":"это","τόδε":"это"},"uns_outros":{"uns":["один","одна","одни","одни"],"outros":["другой","другая","другие","другие"],"ele":["он","она","они","они"]},"_FEM_B":{"__set__":["боль","вещь","власть","глубь","грудь","даль","дверь","дочь","жизнь","кость","кровь","лошадь","любовь","мать","медь","милость","мудрость","мысль","мышь","ночь","ось","печаль","плоть","правда","пыль","радость","речь","рысь","сеть","сила","слабость","смерть","соль","степь","страсть","тень","ткань","цель","часть","честь"]},"_MASC_A":{"__set__":["дядя","мужчина","папа","пророк","слуга","судья","юноша"]},"_PL_IRREG":{"человек":"люди","ребёнок":"дети","брат":"братья","друг":"друзья","сын":"сыновья","муж":"мужья","лист":"листья","стул":"стулья","дом":"дома","город":"города","глаз":"глаза","лес":"леса","берег":"берега","век":"века","голос":"голоса","остров":"острова","учитель":"учителя","имя":"имена","время":"времена","мать":"матери","дочь":"дочери","небо":"небеса","чудо":"чудеса","ухо":"уши","око":"очи","хозяин":"хозяева","господин":"господа","отец":"отцы","день":"дни","сон":"сны","конец":"концы","рот":"рты","лев":"львы","камень":"камни","огонь":"огни","угол":"углы","орёл":"орлы","пёс":"псы","кусок":"куски","песок":"пески","бог":"боги","князь":"князья","дерево":"деревья","крыло":"крылья","перо":"перья","колено":"колени","плечо":"плечи","христианин":"христиане","гражданин":"граждане","крестьянин":"крестьяне","египтянин":"египтяне","римлянин":"римляне","афинянин":"афиняне","волос":"волосы","цветок":"цветы","котёнок":"котята","царь":"цари","сосед":"соседи","чёрт":"черти","мир":"миры","народ":"народы","корабль":"корабли","моряк":"моряки"},"_POSS":{"мой":["моя","моё","мои"],"твой":["твоя","твоё","твои"],"свой":["своя","своё","свои"],"наш":["наша","наше","наши"],"ваш":["ваша","ваше","ваши"],"весь":["вся","всё","все"],"этот":["эта","это","эти"],"тот":["та","то","те"],"один":["одна","одно","одни"]}},"LinguaEL":{"codigo":"el","art_com_proprio":true,"atonos_acus":{"__set__":["τα","την","τις","το","τον"]},"artigo_subst":{"ο":"αυτός","η":"αυτή","οι":"αυτοί","το":"αυτό","τα":"αυτά"},"negacoes":["δεν","μην","μη"],"artigos":["ο","η","οι","οι","το","τα"],"artigo_inicial":"(ο|η|το|οι|τα) ","adverbiais":{"τέλος":"τελικά","ἀρχήν":"αρχικά"},"fixas":{"ταῦτα":"αυτά","τοῦτο":"αυτό","ἐκεῖνα":"εκείνα","ἐκεῖνο":"εκείνο","τάδε":"αυτά","τόδε":"αυτό"},"uns_outros":{"uns":["ο ένας","η μία","άλλοι","άλλες"],"outros":["ο άλλος","η άλλη","άλλοι","άλλες"],"ele":["αυτός","αυτή","αυτοί","αυτές"]},"atonos":{"σε μένα":"μου","εμένα":"με","με":"με","σε σένα":"σου","εσένα":"σε","σε":"σε","σε μας":"μας","μας":"μας","σε σας":"σας","σας":"σας","σε αυτόν":"του","σε αυτήν":"της","σε αυτούς":"τους","σε αυτές":"τους","αυτόν":"τον","αυτήν":"την","αυτούς":"τους","αυτές":"τις","αυτό":"το","αυτά":"τα"},"_ART_CASO":{"nominative":["ο","η","το","οι","οι","τα"],"genitive":["του","της","του","των","των","των"],"accusative":["τον","την","το","τους","τις","τα"],"dative":["στον","στην","στο","στους","στις","στα"],"vocative":["","","","","",""]}},"LinguaJA":{"codigo":"ja","cabeca":"ultima","sem_artigo":true,"objeto_antes":true,"adverbiais":{"τέλος":"最後に","ἀρχήν":"初めに"},"fixas":{"ταῦτα":"これらのこと","τοῦτο":"これ","ἐκεῖνα":"あれらのこと","ἐκεῖνο":"あれ","τάδε":"これらのこと","τόδε":"これ"},"uns_outros":{"uns":["ある者は","ある者は","ある者たちは","ある者たちは"],"outros":["他の者は","他の者は","他の者たちは","他の者たちは"],"ele":["彼は","彼女は","彼らは","彼女らは"]}},"LinguaKO":{"codigo":"ko","cabeca":"ultima","sem_artigo":true,"objeto_antes":true,"adverbiais":{"τέλος":"마침내","ἀρχήν":"처음에"},"fixas":{"ταῦτα":"이것들","τοῦτο":"이것","ἐκεῖνα":"저것들","ἐκεῖνο":"저것","τάδε":"이것들","τόδε":"이것"},"uns_outros":{"uns":["어떤 이는","어떤 이는","어떤 이들은","어떤 이들은"],"outros":["다른 이는","다른 이는","다른 이들은","다른 이들은"],"ele":["그는","그녀는","그들은","그녀들은"]}},"LinguaZH":{"codigo":"zh","sem_artigo":true,"adverbiais":{"τέλος":"最后","ἀρχήν":"起初"},"fixas":{"ταῦτα":"这些事","τοῦτο":"这","ἐκεῖνα":"那些事","ἐκεῖνο":"那","τάδε":"这些事","τόδε":"这"},"uns_outros":{"uns":["有的人","有的人","有的人","有的人"],"outros":["有的人","有的人","有的人","有的人"],"ele":["他","她","他们","她们"]},"_ESTADO":["是","在","有","为","成为","像","属于"]},"LinguaAR":{"codigo":"ar","adj_depois":true,"prefixo_artigo":"ال","adverbiais":{"τέλος":"أخيرًا","ἀρχήν":"في البدء"},"fixas":{"ταῦτα":"هذه الأمور","τοῦτο":"هذا","ἐκεῖνα":"تلك الأمور","ἐκεῖνο":"ذلك","τάδε":"هذه الأمور","τόδε":"هذا"},"uns_outros":{"uns":["أحدهم","إحداهن","بعضهم","بعضهن"],"outros":["الآخر","الأخرى","آخرون","أخريات"],"ele":["هو","هي","هم","هن"]}},"LinguaPT":{"codigo":"pt","art_com_proprio":true,"atonos_acus":{"__set__":["a","as","o","os"]},"adj_depois":true,"artigos":["o","a","os","as"],"artigo_inicial":"(o|a|os|as) ","estar":"estar","em_entrar":"em","fsubj":"fsubj","negacoes":["não"],"uns_outros":{"uns":["um","uma","uns","umas"],"outros":["outro","outra","outros","outras"],"ele":["ele","ela","eles","elas"]},"_TEMPO":{"aor":"perf"}}}});
+  var PYM = PYD.mod;
+  function aplicarAtributos(cls, nome) {
+    var a = PYD.cls[nome] || {};
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (k === "artigo_inicial" && typeof v === "string") v = new RegExp("^(?:" + v + ")");
+      if (typeof v === "number" && String(v) === "[object Number]") v = v;
+      cls.prototype[k] = v;
+    });
+  }
+
+  // ====================================================================================
+  // Glosa com conjugação, número, gênero e ordem (igual à parte "Glosa em português" e
+  // às classes Lingua* de ploion.py; qualquer mudança lá precisa vir para cá)
+  // ====================================================================================
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function fimEm(s, lista) {
+    if (typeof lista === "string") return s.endsWith(lista);
+    for (var i = 0; i < lista.length; i++) if (s.endsWith(lista[i])) return true;
+    return false;
+  }
+  function iniEm(s, lista) {
+    if (typeof lista === "string") return s.startsWith(lista);
+    for (var i = 0; i < lista.length; i++) if (s.startsWith(lista[i])) return true;
+    return false;
+  }
+  function tab6(x) { return typeof x === "string" ? x.split(/\s+/).filter(Boolean) : x; }
+  function conjunto(s) { return new Set(s.split(/\s+/).filter(Boolean)); }
+  function ehLetra(c) { return !!c && /\p{L}/u.test(c); }
+  function ultimo(s) { return s.length ? s[s.length - 1] : ""; }
+  function trocarCaracteres(s, de, para) {
+    var r = "";
+    for (var i = 0; i < s.length; i++) { var k = de.indexOf(s[i]); r += k >= 0 ? para[k] : s[i]; }
+    return r;
+  }
+  var PESSOAS6 = [[1, false], [2, false], [3, false], [1, true], [2, true], [3, true]];
+  function indicePessoa(pessoa, plural) {
+    plural = !!plural;
+    for (var i = 0; i < 6; i++) if (PESSOAS6[i][0] === pessoa && PESSOAS6[i][1] === plural) return i;
+    return 2;
+  }
+
+  // --- português --------------------------------------------------------------------
+  var PT_REFLEXIVO = ["me", "te", "se", "nos", "vos", "se"];
+  var PT_TERM = {
+    ar: { pres: "o as a amos ais am", impf: "ava avas ava ávamos áveis avam", perf: "ei aste ou amos astes aram",
+          subj: "e es e emos eis em", simp: "asse asses asse ássemos ásseis assem", ger: "ando", part: "ado", imp2: "ai" },
+    er: { pres: "o es e emos eis em", impf: "ia ias ia íamos íeis iam", perf: "i este eu emos estes eram",
+          subj: "a as a amos ais am", simp: "esse esses esse êssemos êsseis essem", ger: "endo", part: "ido", imp2: "ei" },
+    ir: { pres: "o es e imos is em", impf: "ia ias ia íamos íeis iam", perf: "i iste iu imos istes iram",
+          subj: "a as a amos ais am", simp: "isse isses isse íssemos ísseis issem", ger: "indo", part: "ido", imp2: "i" }
+  };
+  var PT_FUT = tab6("ei ás á emos eis ão"), PT_COND = tab6("ia ias ia íamos íeis iam");
+  var PT_IRREG = {
+    "ser": { pres: "sou és é somos sois são", impf: "era eras era éramos éreis eram",
+             perf: "fui foste foi fomos fostes foram", subj: "seja sejas seja sejamos sejais sejam",
+             simp: "fosse fosses fosse fôssemos fôsseis fossem", ger: "sendo", part: "sido", imp: "sê sede" },
+    "estar": { pres: "estou estás está estamos estais estão", perf: "estive estiveste esteve estivemos estivestes estiveram",
+               subj: "esteja estejas esteja estejamos estejais estejam",
+               simp: "estivesse estivesses estivesse estivéssemos estivésseis estivessem", imp: "está estai" },
+    "ter": { pres: "tenho tens tem temos tendes têm", impf: "tinha tinhas tinha tínhamos tínheis tinham",
+             perf: "tive tiveste teve tivemos tivestes tiveram", subj: "tenha tenhas tenha tenhamos tenhais tenham",
+             simp: "tivesse tivesses tivesse tivéssemos tivésseis tivessem", imp: "tem tende" },
+    "haver": { pres: "hei hás há havemos haveis hão", perf: "houve houveste houve houvemos houvestes houveram",
+               subj: "haja hajas haja hajamos hajais hajam", simp: "houvesse houvesses houvesse houvéssemos houvésseis houvessem" },
+    "ir": { pres: "vou vais vai vamos ides vão", impf: "ia ias ia íamos íeis iam", perf: "fui foste foi fomos fostes foram",
+            subj: "vá vás vá vamos vades vão", simp: "fosse fosses fosse fôssemos fôsseis fossem", imp: "vai ide" },
+    "vir": { pres: "venho vens vem vimos vindes vêm", impf: "vinha vinhas vinha vínhamos vínheis vinham",
+             perf: "vim vieste veio viemos viestes vieram", subj: "venha venhas venha venhamos venhais venham",
+             simp: "viesse viesses viesse viéssemos viésseis viessem", ger: "vindo", part: "vindo", imp: "vem vinde" },
+    "fazer": { pres: "faço fazes faz fazemos fazeis fazem", perf: "fiz fizeste fez fizemos fizestes fizeram",
+               subj: "faça faças faça façamos façais façam", simp: "fizesse fizesses fizesse fizéssemos fizésseis fizessem",
+               fut: "far", part: "feito", imp: "faze fazei" },
+    "dizer": { pres: "digo dizes diz dizemos dizeis dizem", perf: "disse disseste disse dissemos dissestes disseram",
+               subj: "diga digas diga digamos digais digam", simp: "dissesse dissesses dissesse disséssemos dissésseis dissessem",
+               fut: "dir", part: "dito", imp: "dize dizei" },
+    "trazer": { pres: "trago trazes traz trazemos trazeis trazem", perf: "trouxe trouxeste trouxe trouxemos trouxestes trouxeram",
+                subj: "traga tragas traga tragamos tragais tragam",
+                simp: "trouxesse trouxesses trouxesse trouxéssemos trouxésseis trouxessem", fut: "trar", imp: "traze trazei" },
+    "ver": { pres: "vejo vês vê vemos vedes veem", perf: "vi viste viu vimos vistes viram",
+             subj: "veja vejas veja vejamos vejais vejam", simp: "visse visses visse víssemos vísseis vissem",
+             part: "visto", imp: "vê vede" },
+    "dar": { pres: "dou dás dá damos dais dão", perf: "dei deste deu demos destes deram",
+             subj: "dê dês dê demos deis deem", simp: "desse desses desse déssemos désseis dessem", imp: "dá dai" },
+    "saber": { pres: "sei sabes sabe sabemos sabeis sabem", perf: "soube soubeste soube soubemos soubestes souberam",
+               subj: "saiba saibas saiba saibamos saibais saibam", simp: "soubesse soubesses soubesse soubéssemos soubésseis soubessem" },
+    "poder": { pres: "posso podes pode podemos podeis podem", perf: "pude pudeste pôde pudemos pudestes puderam",
+               subj: "possa possas possa possamos possais possam", simp: "pudesse pudesses pudesse pudéssemos pudésseis pudessem" },
+    "querer": { pres: "quero queres quer queremos quereis querem", perf: "quis quiseste quis quisemos quisestes quiseram",
+                subj: "queira queiras queira queiramos queirais queiram",
+                simp: "quisesse quisesses quisesse quiséssemos quisésseis quisessem" },
+    "pôr": { pres: "ponho pões põe pomos pondes põem", impf: "punha punhas punha púnhamos púnheis punham",
+             perf: "pus puseste pôs pusemos pusestes puseram", subj: "ponha ponhas ponha ponhamos ponhais ponham",
+             simp: "pusesse pusesses pusesse puséssemos pusésseis pusessem", fut: "por", ger: "pondo", part: "posto",
+             imp: "põe ponde" },
+    "ler": { pres: "leio lês lê lemos ledes leem", subj: "leia leias leia leiamos leiais leiam", imp: "lê lede" },
+    "crer": { pres: "creio crês crê cremos credes creem", subj: "creia creias creia creiamos creiais creiam", imp: "crê crede" },
+    "caber": { pres: "caibo cabes cabe cabemos cabeis cabem", perf: "coube coubeste coube coubemos coubestes couberam",
+               subj: "caiba caibas caiba caibamos caibais caibam", simp: "coubesse coubesses coubesse coubéssemos coubésseis coubessem" },
+    "valer": { pres: "valho vales vale valemos valeis valem", subj: "valha valhas valha valhamos valhais valham" },
+    "perder": { pres: "perco perdes perde perdemos perdeis perdem", subj: "perca percas perca percamos percais percam" },
+    "pedir": { pres: "peço pedes pede pedimos pedis pedem", subj: "peça peças peça peçamos peçais peçam" },
+    "medir": { pres: "meço medes mede medimos medis medem", subj: "meça meças meça meçamos meçais meçam" },
+    "ouvir": { pres: "ouço ouves ouve ouvimos ouvis ouvem", subj: "ouça ouças ouça ouçamos ouçais ouçam" },
+    "rir": { pres: "rio ris ri rimos rides riem", subj: "ria rias ria riamos riais riam",
+             perf: "ri riste riu rimos ristes riram", imp: "ri ride" },
+    "odiar": { pres: "odeio odeias odeia odiamos odiais odeiam", subj: "odeie odeies odeie odiemos odieis odeiem" },
+    "ansiar": { pres: "anseio anseias anseia ansiamos ansiais anseiam", subj: "anseie anseies anseie ansiemos ansieis anseiem" },
+    "construir": { pres: "construo constróis constrói construímos construís constroem" },
+    "destruir": { pres: "destruo destróis destrói destruímos destruís destroem" },
+    "requerer": { pres: "requeiro requeres requer requeremos requereis requerem",
+                  subj: "requeira requeiras requeira requeiramos requeirais requeiram" },
+    "prover": { pres: "provejo provês provê provemos provedes proveem", subj: "proveja provejas proveja provejamos provejais provejam" },
+    "jazer": { pres: "jazo jazes jaz jazemos jazeis jazem" },
+    "doer": { pres: "doo dóis dói doemos doeis doem" },
+    "moer": { pres: "moo móis mói moemos moeis moem" },
+    "abrir": { part: "aberto" }, "cobrir": { part: "coberto" }, "escrever": { part: "escrito" },
+    "morrer": {}, "nascer": {}
+  };
+  var PT_COMPOSTOS = [["pôr", null], ["ter", ["de", "con", "ob", "man", "re", "abs", "entre", "sus"]],
+    ["vir", ["con", "inter", "pro", "sobre", "ad"]], ["fazer", ["des", "satis", "re", "contra"]],
+    ["dizer", ["pre", "contra", "bem", "mal", "des"]], ["ver", ["pre", "re", "ante", "entre"]],
+    ["ler", ["re"]], ["crer", ["des"]], ["rir", ["sor"]], ["pedir", ["des", "im", "ex"]], ["trazer", ["re"]]];
+  var PT_E_I = conjunto("sentir mentir seguir servir vestir ferir preferir repetir despir competir advertir divertir " +
+    "digerir conseguir perseguir prosseguir investir sugerir inserir conferir transferir referir proferir aderir agredir " +
+    "progredir prevenir refletir ressentir consentir pressentir desmentir revestir travestir inferir interferir deferir " +
+    "diferir impelir repelir expelir compelir seguir gerir ingerir");
+  var PT_O_U = conjunto("dormir cobrir descobrir encobrir recobrir tossir engolir");
+  var PT_U_O = conjunto("subir fugir sacudir consumir cuspir acudir sumir bulir escapulir");
+
+  function ptIrregular(inf) {
+    if (has(PT_IRREG, inf)) return [PT_IRREG[inf], ""];
+    for (var k = 0; k < PT_COMPOSTOS.length; k++) {
+      var base = PT_COMPOSTOS[k][0], prefixos = PT_COMPOSTOS[k][1];
+      var raiz = base === "pôr" ? "por" : base;
+      if (inf.endsWith(raiz) && inf.length > raiz.length) {
+        var pre = inf.slice(0, inf.length - raiz.length);
+        if (prefixos !== null && prefixos.indexOf(pre) < 0) continue;
+        var tab = PT_IRREG[base];
+        if (base === "pôr" || base === "ter" || base === "vir") tab = ptAcentuarComposto(tab, base);
+        return [tab, pre];
+      }
+    }
+    return [null, ""];
+  }
+  function ptAcentuarComposto(tab, base) {
+    var t = Object.assign({}, tab);
+    if (base === "ter") { t.pres = "tenho téns tém temos tendes têm"; t.imp = "tém tende"; }
+    else if (base === "vir") { t.pres = "venho véns vém vimos vindes vêm"; t.imp = "vém vinde"; }
+    else if (base === "pôr") t.perf = "pus puseste pôs pusemos pusestes puseram";
+    return t;
+  }
+  function ptOrtografia(raiz, term, conj) {
+    if (!term) return raiz;
+    var t0 = term[0];
+    if (conj === "ar") {
+      if ("eéê".indexOf(t0) >= 0) {
+        if (raiz.endsWith("c")) return raiz.slice(0, -1) + "qu";
+        if (raiz.endsWith("g")) return raiz.slice(0, -1) + "gu";
+        if (raiz.endsWith("ç")) return raiz.slice(0, -1) + "c";
+      }
+      return raiz;
+    }
+    if ("aoáó".indexOf(t0) >= 0) {
+      if (fimEm(raiz, ["gu", "qu"])) return raiz.slice(0, -2) + (raiz.endsWith("gu") ? "g" : "c");
+      if (raiz.endsWith("c")) return raiz.slice(0, -1) + "ç";
+      if (raiz.endsWith("g")) return raiz.slice(0, -1) + "j";
+    }
+    return raiz;
+  }
+  function ptRegular(inf, tempo, i) {
+    var conj = inf.slice(-2), raiz = inf.slice(0, -2), tab = PT_TERM[conj];
+    if (tempo === "fut" || tempo === "cond") return inf + (tempo === "fut" ? PT_FUT : PT_COND)[i];
+    if (tempo === "ger") return raiz + tab.ger;
+    if (tempo === "part") {
+      if (conj === "ir" && (ultimo(raiz) === "u" || ultimo(raiz) === "a") && !fimEm(raiz, ["gu", "qu"])) return raiz + "ído";
+      return raiz + tab.part;
+    }
+    if (conj === "ir" && raiz && "ua".indexOf(ultimo(raiz)) >= 0 && !fimEm(raiz, ["gu", "qu"])) {
+      var pres = ultimo(raiz) === "u" ? ["o", "is", "i", "ímos", "ís", "em"] : ["io", "is", "i", "ímos", "ís", "em"];
+      if (tempo === "pres") return raiz + pres[i];
+      if (tempo === "subj") return ultimo(raiz) === "u" ? raiz + ["a", "as", "a", "amos", "ais", "am"][i]
+                                                       : raiz + ["ia", "ias", "ia", "iamos", "iais", "iam"][i];
+      if (tempo === "impf") return raiz + ["ía", "ías", "ía", "íamos", "íeis", "íam"][i];
+      if (tempo === "perf") return raiz + ["í", "íste", "iu", "ímos", "ístes", "íram"][i];
+      if (tempo === "simp") return raiz + ["ísse", "ísses", "ísse", "íssemos", "ísseis", "íssem"][i];
+      if (tempo === "part") return raiz + "ído";
+    }
+    if (conj === "ar" && raiz.endsWith("e") && (tempo === "pres" || tempo === "subj") && [0, 1, 2, 5].indexOf(i) >= 0)
+      return raiz + "i" + tab6(tab[tempo])[i];
+    if (conj === "ir" && raiz.endsWith("z") && tempo === "pres" && i === 2) return raiz;
+    var r = raiz, p;
+    if (conj === "ir" && (tempo === "pres" || tempo === "subj")) {
+      var umOuSubj = (tempo === "pres" && i === 0) || tempo === "subj";
+      if (PT_E_I.has(inf) && umOuSubj) { p = r.lastIndexOf("e"); r = r.slice(0, p) + "i" + r.slice(p + 1); }
+      else if (PT_O_U.has(inf) && umOuSubj) { p = r.lastIndexOf("o"); r = r.slice(0, p) + "u" + r.slice(p + 1); }
+      else if (PT_U_O.has(inf) && tempo === "pres" && [1, 2, 5].indexOf(i) >= 0) {
+        p = r.lastIndexOf("u"); r = r.slice(0, p) + "o" + r.slice(p + 1);
+      }
+    }
+    var term = tab6(tab[tempo])[i];
+    return ptOrtografia(r, term, conj) + term;
+  }
+  function ptFuturoSubjuntivo(inf, i) {
+    var p3 = ptConjugar(inf, "perf", 3, true);
+    if (!p3 || !p3.endsWith("ram")) return null;
+    return p3.slice(0, -3) + ["r", "res", "r", "rmos", "rdes", "rem"][i];
+  }
+  function ptConjugar(inf, tempo, pessoa, plural) {
+    if (pessoa === undefined) pessoa = 3;
+    plural = !!plural;
+    inf = inf.trim();
+    if (!has(PT_IRREG, inf) && !/^[a-zà-ü]+(ar|er|ir|or)$/.test(inf)) return null;
+    if (inf.endsWith("or") && !inf.endsWith("por")) return null;
+    var i = indicePessoa(pessoa, plural);
+    if (tempo === "inf") return inf;
+    if (tempo === "fsubj") return ptFuturoSubjuntivo(inf, i);
+    if (tempo === "mqp") return ptConjugar("ter", "impf", pessoa, plural) + " " + ptConjugar(inf, "part");
+    var ti = ptIrregular(inf), tab = ti[0], pre = ti[1];
+    if (tab !== null) {
+      var base = inf.slice(pre.length);
+      if (base === "pôr") base = "por";
+      if (tempo === "imp") {
+        if (has(tab, "imp")) return pre + tab6(tab.imp)[plural ? 1 : 0];
+        if (!plural) return ptConjugar(inf, "pres", 3, false);
+        return has(PT_TERM, inf.slice(-2)) ? inf.slice(0, -2) + PT_TERM[inf.slice(-2)].imp2 : null;
+      }
+      if (has(tab, tempo) && tempo !== "fut") {
+        var v = tab[tempo];
+        return pre + (tempo === "ger" || tempo === "part" ? v : tab6(v)[i]);
+      }
+      if (tempo === "fut" || tempo === "cond") {
+        var raizFut = has(tab, "fut") ? tab.fut : base;
+        return pre + raizFut + (tempo === "fut" ? PT_FUT : PT_COND)[i];
+      }
+      if (base === "por") return null;
+      return pre + ptRegular(base, tempo, i);
+    }
+    if (fimEm(inf, ["or", "ôr"])) return null;
+    if (tempo === "imp") {
+      if (plural) return inf.slice(0, -2) + PT_TERM[inf.slice(-2)].imp2;
+      return ptRegular(inf, "pres", 2);
+    }
+    return ptRegular(inf, tempo, i);
+  }
+
+  var PT_FEMININOS = conjunto("flor cor dor lei luz paz voz vez noite morte fome sede parede gente mente arte ponte " +
+    "sorte fonte tarde carne nave chave árvore febre lebre nuvem ordem origem virgem imagem viagem mulher " +
+    "colher mão irmã mãe tribo foz cruz raiz rede neve tez torre serpente semente lente corrente frente " +
+    "hoste ave alma vontade cidade verdade idade razão nação canção lição prisão visão região religião estação " +
+    "mansão paixão opinião multidão gratidão solidão escuridão servidão escravidão estrela pele sebe série " +
+    "espécie superfície planície face fase tese base frase classe catástrofe apoteose doença crise análise " +
+    "síntese elipse eclipse hélice cicatriz matriz meretriz imperatriz atriz perdiz codorniz noz vez tosse " +
+    "fé lã rã maçã manhã romã sé clave greve plebe prole grei grade hidra");
+  var PT_MASCULINOS = conjunto("dia mapa problema poema sistema profeta planeta cometa clima tema idioma drama " +
+    "programa cinema diadema dilema emblema enigma esquema estratagema fantasma lema monograma panorama " +
+    "paradigma prisma sintoma telefonema teorema trema axioma dogma estigma carisma aroma cisma diploma " +
+    "patriarca monarca papa poeta atleta pirata tetrarca jesuíta guia pária déspota idiota hipócrita " +
+    "nauta argonauta astronauta coração pão chão cão irmão cidadão cristão grão órgão sótão bastão algodão " +
+    "leão ladrão capitão sabão feijão trovão verão limão mamão peão escorpião caminhão alemão");
+  var PT_INVARIAVEIS = conjunto("lápis vírus ônibus pires tórax ônix fênix tênis atlas bíceps");
+  var PT_PREP = conjunto("de do da dos das em no na nos nas para por pelo pela com sem sob sobre entre até que e " +
+    "ou a ao à aos às como contra desde após perante ante");
+  var PT_FIXAS = conjunto("não muito mais menos bem mal pouco tão já sempre nunca");
+  var PT_COMUNS = ["ista", "ita", "ota", "ata", "eta", "arca", "persa", "cida", "ícola", "nauta", "ense",
+    "ante", "ente", "inte", "crata", "grafo", "ólogo", "jovem", "colega", "hóspede",
+    "cliente", "intérprete", "mártir", "herege", "dote"];
+  function ptComum(palavra) {
+    var p = palavra.toLowerCase();
+    return !PT_MASCULINOS.has(p) && !PT_FEMININOS.has(p) && fimEm(p, PT_COMUNS);
+  }
+  function ptSoPlural(palavra) {
+    return ["trevas", "núpcias", "férias", "costas", "óculos", "arredores", "víveres", "exéquias",
+      "fezes", "condolências", "primícias", "entranhas", "cãs", "alvíssaras", "calças",
+      "ceroulas", "olheiras", "algemas", "manes", "pêsames", "anais", "afazeres"].indexOf(palavra.toLowerCase()) >= 0;
+  }
+  function ptFeminino(palavra) {
+    var p = palavra.toLowerCase();
+    if (["núpcias", "férias", "costas", "trevas", "exéquias", "fezes", "primícias", "entranhas"].indexOf(p) >= 0) return true;
+    if (PT_FEMININOS.has(p)) return true;
+    if (PT_MASCULINOS.has(p)) return false;
+    if (fimEm(p, ["ção", "são", "dade", "tude", "gem", "ice", "ie", "ez", "eza", "ura", "ase", "ose", "ite"])) return true;
+    return fimEm(p, ["a", "ã"]);
+  }
+  var PT_PL_IRREG = { "mão": "mãos", "irmão": "irmãos", "cidadão": "cidadãos", "cristão": "cristãos", "grão": "grãos",
+    "órgão": "órgãos", "pão": "pães", "cão": "cães", "capitão": "capitães", "alemão": "alemães",
+    "escrivão": "escrivães", "sacristão": "sacristães", "chão": "chãos", "pagão": "pagãos",
+    "mal": "males", "cônsul": "cônsules", "caráter": "caracteres", "júnior": "juniores" };
+  function ptPlural(p) {
+    if (!p || PT_INVARIAVEIS.has(p.toLowerCase()) || !ehLetra(ultimo(p))) return p;
+    var low = p.toLowerCase();
+    if (has(PT_PL_IRREG, low)) return p[0] + PT_PL_IRREG[low].slice(1);
+    if (low.endsWith("ão")) return p.slice(0, -2) + "ões";
+    if (low.endsWith("ês")) return p.slice(0, -2) + "eses";
+    if (fimEm(low, ["al", "ol", "ul"])) return !low.endsWith("ol") ? p.slice(0, -1) + "is" : p.slice(0, -2) + "óis";
+    if (low.endsWith("el")) return p.slice(0, -2) + "éis";
+    if (low.endsWith("il")) return /[áéíóúâêô]/.test(low.slice(0, -2)) ? p.slice(0, -2) + "eis" : p.slice(0, -1) + "s";
+    if (low.endsWith("m")) return p.slice(0, -1) + "ns";
+    if (fimEm(low, ["r", "z"])) return p + "es";
+    if (low.endsWith("s") || low.endsWith("x")) {
+      if (/[áéíóúâêô]s$/.test(low) || ["deus", "mês", "gás", "ás", "rês", "pus"].indexOf(low) >= 0)
+        return !low.endsWith("ês") ? p + "es" : p.slice(0, -2) + "eses";
+      return p;
+    }
+    if ("aeiouáéíóúâêô".indexOf(ultimo(low)) >= 0) return p + "s";
+    return p;
+  }
+  function ptFemAdjetivo(p) {
+    var low = p.toLowerCase();
+    var esp = { "bom": "boa", "mau": "má", "são": "sã", "judeu": "judia", "europeu": "europeia",
+                "plebeu": "plebeia", "hebreu": "hebreia", "ateu": "ateia" };
+    if (has(esp, low)) return esp[low];
+    if (low.endsWith("o")) return p.slice(0, -1) + "a";
+    if (low.endsWith("ão")) return p.slice(0, -2) + "ã";
+    if (fimEm(low, ["dor", "tor", "sor"])) return p + "a";
+    if (low.endsWith("ês") && low !== "cortês" && low !== "descortês") return p.slice(0, -2) + "esa";
+    if (low.endsWith("eu")) return p.slice(0, -2) + "eia";
+    return p;
+  }
+  function ptFlexionarFrase(frase, plural, feminino, adjetivo) {
+    var palavras = frase.split(" ");
+    for (var k = 0; k < palavras.length; k++) {
+      var w = palavras[k];
+      if ((k > 0 && PT_PREP.has(w.toLowerCase())) || !w || !ehLetra(w[0])) break;
+      if (PT_FIXAS.has(w.toLowerCase())) continue;
+      if (adjetivo && feminino) w = ptFemAdjetivo(w);
+      if (plural) w = ptPlural(w);
+      palavras[k] = w;
+    }
+    return palavras.join(" ");
+  }
+
+  // --- tempo e modo da forma grega ---------------------------------------------
+  var GR_TEMPOS = [["present", "pres"], ["imperfect", "impf"], ["aorist", "aor"], ["perfect", "perf"],
+                   ["pluperfect", "mqp"], ["future", "fut"], ["future-perfect", "fut"]];
+  var GR_MODOS = ["indicative", "subjunctive", "optative", "imperative", "infinitive", "participle"];
+  var GR_DESASPIRA = { "φ": "π", "θ": "τ", "χ": "κ" };
+  var GR_TEMATICAS = ["ομεθα", "ομεν", "ουσιν", "ουσι", "ονται", "ομαι", "εσθε", "εται", "εις",
+    "ετε", "ει", "ω", "η", "ουμεν", "ειτε", "ουμαι", "ειται", "ωσι", "ωσιν"]
+    .map(function (t, i) { return [t, i]; })
+    .sort(function (a, b) { return b[0].length - a[0].length || a[1] - b[1]; })
+    .map(function (x) { return x[0]; });
+  var GR_LEMA_FIM = ["ομαι", "υμι", "ημι", "ωμι", "αω", "εω", "οω", "ω", "ουμαι", "ωμαι", "μαι"];
+  var VOG_GR = "αεηιουω";
+
+  function grSimples(s) {
+    return s.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "").replace(/ς/g, "σ");
+  }
+  function grRaizLema(l) {
+    for (var i = 0; i < GR_LEMA_FIM.length; i++) {
+      var f = GR_LEMA_FIM[i];
+      if (l.endsWith(f) && l.length > f.length + 1) return l.slice(0, l.length - f.length);
+    }
+    return l;
+  }
+  function grAumento(f, l) {
+    var k = 0;
+    while (k < Math.min(f.length, l.length) && f[k] === l[k]) k++;
+    if (k >= f.length || k >= l.length) return -1;
+    function cons(c) { return VOG_GR.indexOf(c) < 0; }
+    if (f[k] === "ε" && cons(l[k]) && f.slice(k + 1, k + 3) === l.slice(k, k + 2)) return k + 1;
+    if (f[k] === "ε" && "αεο".indexOf(l[k]) >= 0 && k > 0 && f.slice(k + 1, k + 3) === l.slice(k + 1, k + 3)) return k + 1;
+    if (f[k] === "η" && "αε".indexOf(l[k]) >= 0 && f.slice(k + 1, k + 2) === l.slice(k + 1, k + 2)) return k + 1;
+    if (f[k] === "η" && (l.slice(k, k + 2) === "αι" || l.slice(k, k + 2) === "ει") &&
+        f.slice(k + 1, k + 2) === l.slice(k + 2, k + 3)) return k + 1;
+    if (f[k] === "ω" && l[k] === "ο" && f.slice(k + 1, k + 2) === l.slice(k + 1, k + 2)) return k + 1;
+    if (f[k] === "ω" && l.slice(k, k + 2) === "οι" && f.slice(k + 1, k + 2) === l.slice(k + 2, k + 3)) return k + 1;
+    if (f.slice(k, k + 2) === "ηυ" && (l.slice(k, k + 2) === "ευ" || l.slice(k, k + 2) === "αυ")) return k + 2;
+    if (f.slice(k, k + 2) === "ει" && l[k] === "ε" && f.slice(k + 2, k + 3) === l.slice(k + 1, k + 2)) return k + 2;
+    return -1;
+  }
+  function grReduplicacao(f, l) {
+    for (var j = 0; j < Math.min(f.length, l.length) - 2; j++) {
+      if (f.slice(0, j) !== l.slice(0, j)) break;
+      var c = l[j];
+      if (VOG_GR.indexOf(c) >= 0) continue;
+      if ((f[j] === c || f[j] === (has(GR_DESASPIRA, c) ? GR_DESASPIRA[c] : c)) && f[j + 1] === "ε" && f[j + 2] === c)
+        return true;
+    }
+    return false;
+  }
+  function tempoGrego(palavra, lema) {
+    var f = grSimples(palavra), l = grSimples(lema);
+    if (f === l) return "pres";
+    var redup = grReduplicacao(f, l), pos = grAumento(f, l), raizL, t, i;
+    if (pos >= 0) {
+      if (redup || grReduplicacao(f.slice(pos), pos ? l.slice(pos - 1) : l)) return "mqp";
+      var resto = f.slice(pos);
+      if (/(θη|θην|θησ|θημεν|θητε|θησαν)$/.test(resto)) return "aor";
+      if (/[σξψ](α|ασ|ε|εν|αμεν|ατε|αν|αμην|ω|ατο|αμεθα|ασθε|αντο)$/.test(resto)) return "aor";
+      if (/κ(α|ασ|ε|εν|αμεν|ατε|αν)$/.test(resto) && !l.endsWith("κω")) return "aor";
+      raizL = grRaizLema(l);
+      var fins = ["ομεθα", "οντο", "ομην", "ομεν", "ετο", "ετε", "ουν", "ουμεν", "ειτε", "ει", "ων", "ον",
+                  "εσ", "εν", "ε", "ου", "ωμεν", "ατε", "α", "ασ", "αν"];
+      for (i = 0; i < fins.length; i++) {
+        t = fins[i];
+        if (resto.endsWith(t)) {
+          var semFim = resto.slice(0, resto.length - t.length);
+          var raizF = pos ? f.slice(0, pos - 1) + semFim : semFim;
+          var comp = pos ? l.slice(0, pos - 1) : "";
+          var rf = raizF.startsWith(comp) ? raizF.slice(comp.length) : raizF;
+          var rl = raizL.startsWith(comp) ? raizL.slice(comp.length) : raizL;
+          if (rf && (rl.endsWith(rf) || rf === rl)) return "impf";
+          return "aor";
+        }
+      }
+      return "aor";
+    }
+    if (redup || (/κ(α|ασ|ε|εν|αμεν|ατε|ασι|ασιν)$/.test(f) && !l.endsWith("κω"))) return "perf";
+    if (/ασιν?$/.test(f) && !l.endsWith("μι")) return "perf";
+    if ((/(εν|ετο|οντο|ομην|σαν|θη|θησαν)$/.test(f) && !l.endsWith("μι")) || /(ετο|οντο|ομην|σαν)$/.test(f)) return "aor";
+    raizL = grRaizLema(l);
+    for (i = 0; i < GR_TEMATICAS.length; i++) {
+      t = GR_TEMATICAS[i];
+      if (f.endsWith(t)) {
+        var raizF2 = f.slice(0, f.length - t.length);
+        if (raizF2 === raizL || raizL.startsWith(raizF2)) return "pres";
+        if ("σξψ".indexOf(ultimo(raizF2)) >= 0 && raizF2) return "fut";
+        return "pres";
+      }
+    }
+    return "pres";
+  }
+  function semDuais(analises) {
+    var outras = analises.filter(function (a) { return a.indexOf("dual") < 0; });
+    return outras.length ? outras : analises;
+  }
+  function tem(a, t) { return a.indexOf(t) >= 0; }
+  function tempoDe(a) {
+    for (var i = 0; i < GR_TEMPOS.length; i++) if (tem(a, GR_TEMPOS[i][0])) return GR_TEMPOS[i][1];
+    return null;
+  }
+  function escolherAnalise(analises, palavra, lema, subjuntivo) {
+    analises = semDuais(analises);
+    if (!analises.length) return null;
+    function modoDe(a) {
+      for (var i = 0; i < GR_MODOS.length; i++) if (tem(a, GR_MODOS[i])) return GR_MODOS[i];
+      return null;
+    }
+    function pessoaDe(a) {
+      if (tem(a, "third-person")) return 3;
+      if (tem(a, "first-person")) return 1;
+      if (tem(a, "second-person")) return 2;
+      return 3;
+    }
+    var comTempo = analises.filter(function (a) { return tempoDe(a) !== null; });
+    var ordemModo = { indicative: 0, imperative: 1, subjunctive: 2, optative: 3, infinitive: 4, participle: 5, "null": 6 };
+    var ordemPessoa = { 3: 0, 1: 1, 2: 2 };
+    var simples = grSimples(palavra);
+    if (subjuntivo && analises.some(function (a) { return tem(a, "subjunctive"); })) ordemModo.subjunctive = -2;
+    if (simples.endsWith("ε") && !fimEm(simples, ["τε", "σθε"]) &&
+        analises.some(function (a) { return tem(a, "imperative"); }) && grAumento(simples, grSimples(lema)) < 0)
+      ordemModo.imperative = -1;
+    function chave(a) { return [ordemModo[String(modoDe(a))], ordemPessoa[pessoaDe(a)], tempoDe(a) !== null ? 0 : 1]; }
+    var melhor = analises[0], cm = chave(melhor);
+    for (var i = 1; i < analises.length; i++) {
+      var c = chave(analises[i]);
+      if (c[0] < cm[0] || (c[0] === cm[0] && (c[1] < cm[1] || (c[1] === cm[1] && c[2] < cm[2])))) {
+        melhor = analises[i]; cm = c;
+      }
+    }
+    var modo = modoDe(melhor), tempo = tempoDe(melhor);
+    if (tempo === null) {
+      for (i = 0; i < comTempo.length; i++) {
+        var a = comTempo[i];
+        if (modoDe(a) === modo && pessoaDe(a) === pessoaDe(melhor) && tem(a, "plural") === tem(melhor, "plural")) {
+          tempo = tempoDe(a); break;
+        }
+      }
+    }
+    if (tempo === null && (modo === "indicative" || modo === "participle" || modo === null)) tempo = tempoGrego(palavra, lema);
+    var voz = null;
+    if (tem(melhor, "passive") && !tem(melhor, "middle") && !tem(melhor, "mediopassive")) voz = "passiva";
+    else if (tem(melhor, "middle") || tem(melhor, "mediopassive")) voz = "media";
+    var caso = null;
+    for (i = 0; i < CASOS_GLOSA.length; i++) if (tem(melhor, CASOS_GLOSA[i])) { caso = CASOS_GLOSA[i]; break; }
+    var numeros = new Set(), generos = new Set(), casos = new Set();
+    analises.forEach(function (a) {
+      if (tem(a, "singular") || tem(a, "plural") || tem(a, "dual")) numeros.add(tem(a, "plural") || tem(a, "dual"));
+      ["masculine", "feminine", "neuter"].forEach(function (g) { if (tem(a, g)) generos.add(g); });
+      CASOS_GLOSA.forEach(function (c) { if (tem(a, c)) casos.add(c); });
+    });
+    var G = { masculine: "m", feminine: "f", neuter: "n" };
+    return { modo: modo, tempo: tempo, pessoa: pessoaDe(melhor), plural: tem(melhor, "plural") || tem(melhor, "dual"),
+             voz: voz, caso: caso, plural_certo: numeros.size === 1 && numeros.has(true),
+             caso_certo: casos.size === 1 ? Array.from(casos)[0] : null,
+             genero: tem(melhor, "feminine") ? "f" : (tem(melhor, "neuter") ? "n" : "m"),
+             genero_certo: generos.size === 1 ? G[Array.from(generos)[0]] : null };
+  }
+
+  var PT_PART_PASSIVA = { "salvar": "salvo", "soltar": "solto", "ganhar": "ganho", "gastar": "gasto",
+    "pagar": "pago", "aceitar": "aceito", "entregar": "entregue", "matar": "morto",
+    "prender": "preso", "acender": "aceso", "eleger": "eleito", "imprimir": "impresso",
+    "expulsar": "expulso", "extinguir": "extinto", "morrer": "morto", "suspender": "suspenso",
+    "benzer": "bento", "limpar": "limpo", "secar": "seco", "fartar": "farto",
+    "corromper": "corrupto", "submergir": "submerso", "inserir": "inserto",
+    "omitir": "omisso", "salvar-se": "salvo", "libertar": "liberto", "envolver": "envolto",
+    "isentar": "isento", "juntar": "junto", "enxugar": "enxuto", "aceitar-se": "aceito" };
+  function ptPartPassiva(inf) { return (has(PT_PART_PASSIVA, inf) && PT_PART_PASSIVA[inf]) || ptConjugar(inf, "part"); }
+  function ptVerboFrase(frase, tempo, pessoa, plural, voz) {
+    var palavras = frase.split(" ");
+    var k = palavras.length && palavras[0] === "não" && palavras.length > 1 ? 1 : 0;
+    var w = palavras[k], h = w.indexOf("-");
+    var base = h >= 0 ? w.slice(0, h) : w, cl = h >= 0 ? w.slice(h + 1) : "";
+    var reflexivo = cl === "se", forma;
+    if (cl && !reflexivo) return null;
+    if ((voz === "passiva" || voz === "estado") && !reflexivo) {
+      var aux = voz === "estado" ? ptConjugar("estar", tempo === "mqp" ? "impf" : "pres", pessoa, plural)
+                                 : ptConjugar("ser", tempo, pessoa, plural);
+      var part = ptPartPassiva(base);
+      if (aux === null || part === null) return null;
+      forma = aux + " " + (plural ? ptPlural(part) : part);
+    } else {
+      forma = ptConjugar(base, tempo, pessoa, plural);
+      if (forma === null) return null;
+      if (reflexivo) {
+        var pron = PT_REFLEXIVO[indicePessoa(pessoa, plural)];
+        if (tempo === "imp") forma = forma + "-" + pron;
+        else if (tempo === "ger" || tempo === "inf") forma = forma + "-" + (tempo === "ger" ? "se" : pron);
+        else if (tempo !== "part") forma = pron + " " + forma;
+      }
+    }
+    palavras[k] = forma;
+    return palavras.join(" ");
+  }
+
+  function grTabelaParticipios() {
+    var m3 = [["οσ", "genitive", false], ["ι", "dative", false], ["α", "accusative", false],
+              ["εσ", "nominative", true], ["ων", "genitive", true], ["ασ", "accusative", true]];
+    var f1 = [["α", "nominative", false], ["ησ", "genitive", false], ["η", "dative", false],
+              ["αν", "accusative", false], ["αι", "nominative", true], ["ων", "genitive", true],
+              ["αισ", "dative", true], ["ασ", "accusative", true]];
+    var f1a = [["α", "nominative", false], ["ασ", "genitive", false], ["αν", "accusative", false],
+               ["αι", "nominative", true], ["ων", "genitive", true], ["αισ", "dative", true]];
+    var m2 = [["ου", "genitive", false], ["ω", "dative", false], ["ον", "accusative", false],
+              ["οι", "nominative", true], ["ων", "genitive", true], ["οισ", "dative", true],
+              ["ουσ", "accusative", true]];
+    var f2 = [["η", "nominative", false], ["ησ", "genitive", false], ["ην", "accusative", false],
+              ["αι", "nominative", true], ["αισ", "dative", true], ["ασ", "accusative", true]];
+    var t = [];
+    [["οντ", "ουσ", "ουσι", "ων"], ["ουντ", "ουσ", "ουσι", "ων"], ["ωντ", "ωσ", "ωσι", "ων"],
+     ["σαντ", "σασ", "σασι", "σασ"], ["ξαντ", "ξασ", "ξασι", "ξασ"], ["ψαντ", "ψασ", "ψασι", "ψασ"],
+     ["θεντ", "θεισ", "θεισι", "θεισ"], ["κοτ", "κυι", "κοσι", "κωσ"]].forEach(function (g) {
+      var masc = g[0], fem = g[1], datpl = g[2], nom = g[3];
+      m3.forEach(function (e) { t.push([masc + e[0], nom, e[1], e[2], "m"]); });
+      (fem === "κυι" ? f1a : f1).forEach(function (e) { t.push([fem + e[0], nom, e[1], e[2], "f"]); });
+      t.push([datpl, nom, "dative", true, "m"]); t.push([datpl + "ν", nom, "dative", true, "m"]);
+    });
+    m2.forEach(function (e) { t.push(["μεν" + e[0], "μενοσ", e[1], e[2], "m"]); });
+    f2.forEach(function (e) { t.push(["μεν" + e[0], "μενοσ", e[1], e[2], "f"]); });
+    return t.map(function (x, i) { return [x, i]; })
+            .sort(function (a, b) { return b[0][0].length - a[0][0].length || a[1] - b[1]; })
+            .map(function (x) { return x[0]; });
+  }
+  var GR_PARTICIPIOS = grTabelaParticipios();
+  function participioMorf(dic, palavra) {
+    var f = grSimples(palavra);
+    for (var k = 0; k < GR_PARTICIPIOS.length; k++) {
+      var suf = GR_PARTICIPIOS[k][0], troca = GR_PARTICIPIOS[k][1], caso = GR_PARTICIPIOS[k][2],
+          plural = GR_PARTICIPIOS[k][3], gen = GR_PARTICIPIOS[k][4];
+      if (!f.endsWith(suf) || f.length < suf.length + 2) continue;
+      var cand = f.slice(0, f.length - suf.length) + troca;
+      var lista = dic.flexionadas(cand, false);
+      for (var j = 0; j < lista.length; j++) {
+        var v = lista[j][0], forma = lista[j][1], ids = lista[j][2], an = dic.flexoes.analises;
+        var as = String(ids).split(",").filter(function (i) { return /^\d+$/.test(i) && +i < an.length; })
+          .map(function (i) { return an[+i].split(/\s+/).filter(Boolean); });
+        var part = as.filter(function (a) { return tem(a, "participle"); });
+        if (part.length) {
+          var base = escolherAnalise(part, forma, v.lema);
+          return [v, Object.assign({}, base, { caso: caso, plural: plural, plural_certo: plural, genero: gen,
+                                               genero_certo: gen, caso_certo: caso })];
+        }
+      }
+    }
+    return [null, null];
+  }
+  function sentidoMarcado(sigs, marcas) {
+    for (var i = 0; i < sigs.length; i++) {
+      var m = /^\(([^)]*)\)/.exec(sigs[i]);
+      if (m && marcas.some(function (x) { return m[1].indexOf(x) >= 0; })) return i;
+    }
+    return null;
+  }
+  function conjuncaoAntes(texto, unidades, ini) {
+    var ult = unidades.slice(-4).reverse();
+    for (var i = 0; i < ult.length; i++) {
+      var u = ult[i];
+      if (/[.;:·!?;\n]/.test(texto.slice(u[1], ini))) return null;
+      var v = (u[3] || {}).verbete || {};
+      if (CONJ_SUBJUNTIVO.indexOf(v.lema) >= 0) return v.lema;
+    }
+    return null;
+  }
+  function aposArtigo(infos, unidades) {
+    for (var i = unidades.length - 1; i >= 0; i--) {
+      var t = (infos.get(unidades[i][0]) || {}).tipo;
+      if (t === "artigo") return true;
+      if (t !== "adj") return false;
+    }
+    return false;
+  }
+  var POSPOSITIVAS = ["δέ", "γάρ", "οὖν"];
+  var PRONOME_ATONO_PT = { "me": "me", "a mim": "me", "te": "te", "a ti": "te", "nos": "nos", "a nós": "nos",
+    "vos": "vos", "a vós": "vos", "a ele": "lhe", "a ela": "lhe", "a eles": "lhes",
+    "a elas": "lhes", "ele": "o", "ela": "a", "eles": "os", "elas": "as" };
+  var ADVERBIAIS_PT = { "τέλος": "por fim", "ἀρχήν": "de início", "τὸ λοιπόν": "de resto" };
+  var LUGAR_ESTAR = ["ἐν", "ἐπί", "παρά", "πρός", "ὑπό", "μετά", "σύν", "ἐκεῖ", "ὧδε", "ἐνθάδε", "ἐνταῦθα",
+    "οἴκοι", "ἔνδον", "ἔξω", "πλησίον", "ἐγγύς", "μακράν", "ποῦ", "οὗ", "ἔνθα"];
+  var POSSESSIVOS_GR = ["ἐμός", "σός", "ἡμέτερος", "ὑμέτερος", "σφέτερος"];
+  var CONJ_SUBJUNTIVO = ["ἐάν", "ὅταν", "ἐπάν", "ἵνα", "ὅπως", "ἄν", "μή"];
+  var FORMAS_FIXAS_PT = { "ταῦτα": "estas coisas", "τοῦτο": "isto", "ἐκεῖνα": "aquelas coisas",
+    "ἐκεῖνο": "aquilo", "τάδε": "estas coisas", "τόδε": "isto" };
+  var SENTIDO_PREFERIDO = { "κόσμος": 2, "πνεῦμα": 1 };
+  var PT_ANTEPOSTOS = new Set();
+  ("bom mau grande belo pequeno velho novo todo muito pouco outro mesmo próprio primeiro " +
+   "último santo único certo tal cada ambos vário demais meu teu seu nosso vosso este esse " +
+   "aquele tanto quanto qualquer nenhum algum segundo terceiro mero sumo pleno longo breve " +
+   "antigo justo pobre").split(" ").forEach(function (a) {
+    [a, ptPlural(a), ptFemAdjetivo(a), ptPlural(ptFemAdjetivo(a))].forEach(function (w) { PT_ANTEPOSTOS.add(w); });
+  });
+
+  // --- classes por idioma (iguais às Lingua* de ploion.py) ---------------------------
+  function juntar() {
+    return Array.prototype.slice.call(arguments).filter(function (p) { return p; }).join(" ");
+  }
+  class Lingua {
+    verbo() { return null; }
+    gerundio() { return null; }
+    tendo() { return null; }
+    part_passivo() { return null; }
+    imperativo3() { return null; }
+    substantivado() { return null; }
+    genero() { return null; }
+    comum() { return false; }
+    so_plural() { return false; }
+    plural(frase) { return frase; }
+    flexionar_adj(frase) { return frase; }
+    artigo(genero, plural) {
+      if (!this.artigos) return null;
+      if (genero === "n" && this.artigos.length >= 6) return this.artigos[plural ? 5 : 4];
+      return this.artigos[(plural ? 2 : 0) + (genero === "f" ? 1 : 0)];
+    }
+    possessivo_curto(w) { return w; }
+    genero_do_artigo(palavra) {
+      if (!this.artigos || this.artigos.indexOf(palavra) < 0) return null;
+      var k = this.artigos.indexOf(palavra);
+      return [k >= 4 ? "n" : (k % 2 ? "f" : "m"), [2, 3, 5].indexOf(k) >= 0];
+    }
+    dividir(frase) {
+      var palavras = frase.split(" ");
+      if (!palavras.length || !palavras[0]) return null;
+      if (this.cabeca === "ultima") return [palavras.slice(0, -1).join(" "), palavras[palavras.length - 1], ""];
+      var k = 0;
+      while (k < palavras.length - 1 && this.negacoes.indexOf(palavras[k].toLowerCase()) >= 0) k++;
+      return [palavras.slice(0, k).join(" "), palavras[k], palavras.slice(k + 1).join(" ")];
+    }
+  }
+  Object.assign(Lingua.prototype, {
+    codigo: "", art_com_possessivo: true, art_com_proprio: false, cabeca: "primeira", negacoes: [],
+    artigos: null, artigo_inicial: null, adj_depois: false, antepostos: new Set(), atonos: {},
+    atonos_acus: new Set(), objeto_antes: false, sem_artigo: false, prefixo_artigo: "", estar: null,
+    em_entrar: null, adverbiais: {}, fixas: {}, uns_outros: null, artigo_subst: {}, fsubj: "pres"
+  });
+
+  class LinguaRomanica extends Lingua {
+    conj() { return null; }
+    part(inf) { return this.conj(inf, "part", 2); }
+    separar_reflexivo(w) { return [w, false]; }
+    com_reflexivo(forma, tempo, i) {
+      if (tempo === "imp" || tempo === "ger" || tempo === "inf") return forma + this.reflexivos[i];
+      return this.reflexivos[i] + " " + forma;
+    }
+    eh_infinitivo() { return false; }
+    _forma(w, tempo, i, voz, fem) {
+      var br = this.separar_reflexivo(w), base = br[0], refl = br[1];
+      if (!this.eh_infinitivo(base)) return null;
+      if ((voz === "passiva" || voz === "estado") && !refl) {
+        var auxInf = voz === "passiva" || !this.ESTAR ? this.SER : this.ESTAR;
+        var t = has(this.TEMPO_PASSIVA, tempo) ? this.TEMPO_PASSIVA[tempo] : tempo;
+        if (voz === "estado") t = tempo === "mqp" ? "impf" : "pres";
+        var aux = this.conj(auxInf, t, i), part = this.part(base);
+        if (aux === null || aux === undefined || part === null || part === undefined) return null;
+        return aux + " " + this.flexionar_adj(part, fem ? "f" : "m", i >= 3);
+      }
+      var forma = this.conj(base, tempo, i);
+      if (forma === null || forma === undefined) return null;
+      return refl ? this.com_reflexivo(forma, tempo, i) : forma;
+    }
+    verbo(frase, tempo, pessoa, plural, voz, fem) {
+      if (tempo === "aor" && this.codigo !== "fr") tempo = "perf";
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      var forma = this._forma(partes[1], tempo, indicePessoa(pessoa, plural), voz || null, fem);
+      return forma ? juntar(partes[0], forma, partes[2]) : null;
+    }
+    gerundio(frase) { return this.verbo(frase, "ger", 3, false); }
+    tendo(frase) { var p = this.part_passivo(frase); return p ? this.TENDO + " " + p : null; }
+    part_passivo(frase, fem, plural) {
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      var br = this.separar_reflexivo(partes[1]);
+      if (br[1] || !this.eh_infinitivo(br[0])) return null;
+      var p = this.part(br[0]);
+      return p ? juntar(partes[0], this.flexionar_adj(p, fem ? "f" : "m", !!plural), partes[2]) : null;
+    }
+    imperativo3(frase, plural, voz) {
+      var s = this.verbo(frase, "subj", 3, plural, voz);
+      return s ? this.QUE_SUBJ + " " + s : null;
+    }
+    substantivado(frase, tempo, plural, fem, voz) {
+      var m = { aor: "perf", impf: "impf", perf: "perf", fut: "fut", mqp: "mqp" };
+      var t = has(m, tempo) ? m[tempo] : "pres";
+      var s = this.verbo(frase, t, 3, plural, voz === "passiva" ? "passiva" : null);
+      return s ? this.QUE_REL + " " + s : null;
+    }
+  }
+  Object.assign(LinguaRomanica.prototype, {
+    adj_depois: true, SER: null, ESTAR: null, TENDO: "", QUE_SUBJ: "que", QUE_REL: "que", reflexivos: [],
+    TEMPO_PASSIVA: { aor: "perf", perf: "perf" }
+  });
+
+  // --- espanhol ---------------------------------------------------------------------
+  var ES_TERM = {
+    ar: { pres: "o as a amos áis an", impf: "aba abas aba ábamos abais aban", perf: "é aste ó amos asteis aron",
+          subj: "e es e emos éis en", ger: "ando", part: "ado", imp2: "ad" },
+    er: { pres: "o es e emos éis en", impf: "ía ías ía íamos íais ían", perf: "í iste ió imos isteis ieron",
+          subj: "a as a amos áis an", ger: "iendo", part: "ido", imp2: "ed" },
+    ir: { pres: "o es e imos ís en", impf: "ía ías ía íamos íais ían", perf: "í iste ió imos isteis ieron",
+          subj: "a as a amos áis an", ger: "iendo", part: "ido", imp2: "id" }
+  };
+  var ES_FUT = "é ás á emos éis án", ES_COND = "ía ías ía íamos íais ían";
+  var ES_IRREG = {
+    "ser": { pres: "soy eres es somos sois son", impf: "era eras era éramos erais eran",
+             perf: "fui fuiste fue fuimos fuisteis fueron", subj: "sea seas sea seamos seáis sean",
+             imp: "sé sed", part: "sido", ger: "siendo" },
+    "estar": { pres: "estoy estás está estamos estáis están", perf: "estuve estuviste estuvo estuvimos estuvisteis estuvieron",
+               subj: "esté estés esté estemos estéis estén", imp: "está estad" },
+    "ir": { pres: "voy vas va vamos vais van", impf: "iba ibas iba íbamos ibais iban",
+            perf: "fui fuiste fue fuimos fuisteis fueron", subj: "vaya vayas vaya vayamos vayáis vayan",
+            imp: "ve id", ger: "yendo" },
+    "haber": { pres: "he has ha hemos habéis han", perf: "hube hubiste hubo hubimos hubisteis hubieron",
+               subj: "haya hayas haya hayamos hayáis hayan", fut: "habr" },
+    "tener": { pres: "tengo tienes tiene tenemos tenéis tienen", perf: "tuve tuviste tuvo tuvimos tuvisteis tuvieron",
+               subj: "tenga tengas tenga tengamos tengáis tengan", fut: "tendr", imp: "ten tened" },
+    "hacer": { pres: "hago haces hace hacemos hacéis hacen", perf: "hice hiciste hizo hicimos hicisteis hicieron",
+               subj: "haga hagas haga hagamos hagáis hagan", fut: "har", part: "hecho", imp: "haz haced" },
+    "decir": { pres: "digo dices dice decimos decís dicen", perf: "dije dijiste dijo dijimos dijisteis dijeron",
+               subj: "diga digas diga digamos digáis digan", fut: "dir", part: "dicho", ger: "diciendo", imp: "di decid" },
+    "venir": { pres: "vengo vienes viene venimos venís vienen", perf: "vine viniste vino vinimos vinisteis vinieron",
+               subj: "venga vengas venga vengamos vengáis vengan", fut: "vendr", ger: "viniendo", imp: "ven venid" },
+    "poder": { pres: "puedo puedes puede podemos podéis pueden", perf: "pude pudiste pudo pudimos pudisteis pudieron",
+               subj: "pueda puedas pueda podamos podáis puedan", fut: "podr", ger: "pudiendo" },
+    "querer": { pres: "quiero quieres quiere queremos queréis quieren", perf: "quise quisiste quiso quisimos quisisteis quisieron",
+                subj: "quiera quieras quiera queramos queráis quieran", fut: "querr" },
+    "saber": { pres: "sé sabes sabe sabemos sabéis saben", perf: "supe supiste supo supimos supisteis supieron",
+               subj: "sepa sepas sepa sepamos sepáis sepan", fut: "sabr" },
+    "poner": { pres: "pongo pones pone ponemos ponéis ponen", perf: "puse pusiste puso pusimos pusisteis pusieron",
+               subj: "ponga pongas ponga pongamos pongáis pongan", fut: "pondr", part: "puesto", imp: "pon poned" },
+    "dar": { pres: "doy das da damos dais dan", perf: "di diste dio dimos disteis dieron", subj: "dé des dé demos deis den" },
+    "ver": { pres: "veo ves ve vemos veis ven", impf: "veía veías veía veíamos veíais veían",
+             perf: "vi viste vio vimos visteis vieron", subj: "vea veas vea veamos veáis vean", part: "visto" },
+    "salir": { pres: "salgo sales sale salimos salís salen", subj: "salga salgas salga salgamos salgáis salgan",
+               fut: "saldr", imp: "sal salid" },
+    "traer": { pres: "traigo traes trae traemos traéis traen", perf: "traje trajiste trajo trajimos trajisteis trajeron",
+               subj: "traiga traigas traiga traigamos traigáis traigan", ger: "trayendo", part: "traído" },
+    "oír": { pres: "oigo oyes oye oímos oís oyen", perf: "oí oíste oyó oímos oísteis oyeron",
+             subj: "oiga oigas oiga oigamos oigáis oigan", ger: "oyendo", part: "oído", imp: "oye oíd" },
+    "caer": { pres: "caigo caes cae caemos caéis caen", perf: "caí caíste cayó caímos caísteis cayeron",
+              subj: "caiga caigas caiga caigamos caigáis caigan", ger: "cayendo", part: "caído" },
+    "jugar": { pres: "juego juegas juega jugamos jugáis juegan", subj: "juegue juegues juegue juguemos juguéis jueguen" },
+    "andar": { perf: "anduve anduviste anduvo anduvimos anduvisteis anduvieron" },
+    "caber": { pres: "quepo cabes cabe cabemos cabéis caben", perf: "cupe cupiste cupo cupimos cupisteis cupieron",
+               subj: "quepa quepas quepa quepamos quepáis quepan", fut: "cabr" },
+    "valer": { pres: "valgo vales vale valemos valéis valen", subj: "valga valgas valga valgamos valgáis valgan", fut: "valdr" },
+    "morir": { part: "muerto" }, "volver": { part: "vuelto" }, "escribir": { part: "escrito" },
+    "abrir": { part: "abierto" }, "romper": { part: "roto" }, "cubrir": { part: "cubierto" },
+    "resolver": { part: "resuelto" }, "freír": { part: "frito" }, "imprimir": { part: "impreso" },
+    "describir": { part: "descrito" }, "devolver": { part: "devuelto" }, "envolver": { part: "envuelto" },
+    "descubrir": { part: "descubierto" }, "prescribir": { part: "prescrito" },
+    "leer": { perf: "leí leíste leyó leímos leísteis leyeron", ger: "leyendo", part: "leído" },
+    "creer": { perf: "creí creíste creyó creímos creísteis creyeron", ger: "creyendo", part: "creído" },
+    "reír": { pres: "río ríes ríe reímos reís ríen", perf: "reí reíste rio reímos reísteis rieron",
+              subj: "ría rías ría riamos riáis rían", ger: "riendo", part: "reído" }
+  };
+  var ES_COMPOSTOS = [["tener", ["con", "de", "ob", "man", "re", "sos", "abs", "entre", "a"]],
+    ["venir", ["con", "inter", "pro", "sobre", "pre", "re", "ad"]],
+    ["poner", ["com", "dis", "ex", "im", "o", "pro", "su", "de", "re", "pos", "trans", "contra", "inter", "yux", "sobre"]],
+    ["hacer", ["des", "re", "satis", "contra"]], ["decir", ["pre", "contra", "ben", "mal"]],
+    ["traer", ["a", "con", "dis", "ex", "sus", "re", "sub"]], ["ver", ["pre", "re", "entre"]],
+    ["caer", ["de", "re"]], ["salir", ["sobre"]], ["volver", ["de", "en", "re"]],
+    ["escribir", ["de", "ins", "pres", "pros", "sus", "trans", "sobre", "circun", "ad"]],
+    ["cubrir", ["des", "en", "re"]], ["oír", ["des"]], ["reír", ["son"]]];
+  var ES_E_IE = conjunto("pensar cerrar comenzar empezar entender perder querer sentar despertar negar regar nevar " +
+    "defender encender atravesar gobernar confesar sentir mentir preferir herir convertir advertir divertir hervir " +
+    "sugerir consentir arrepentir apretar calentar recomendar temblar tropezar ascender descender extender tender " +
+    "atender pretender acertar alentar enterrar fregar helar manifestar quebrar segar sembrar serrar tentar " +
+    "concertar desconcertar diferir digerir ingerir invertir referir requerir transferir conferir inferir discernir");
+  var ES_O_UE = conjunto("contar encontrar mostrar recordar volver mover dormir morir costar soñar probar sonar volar " +
+    "rogar colgar acordar almorzar devolver resolver llover doler soler morder torcer aprobar consolar renovar " +
+    "demostrar acostar resonar tronar absolver disolver envolver promover remover conmover forzar esforzar " +
+    "reforzar avergonzar degollar poblar recostar rodar soltar tostar trocar volcar comprobar");
+  var ES_E_I = conjunto("pedir servir seguir repetir vestir medir elegir corregir despedir impedir competir conseguir " +
+    "perseguir proseguir sonreír gemir rendir teñir ceñir reñir expedir investir revestir derretir");
+  function esOrtografia(raiz, term, conj) {
+    if (!term) return raiz;
+    var t0 = term[0];
+    if (conj === "ar" && "eé".indexOf(t0) >= 0) {
+      var tr = [["c", "qu"], ["g", "gu"], ["z", "c"]];
+      for (var i = 0; i < tr.length; i++) if (raiz.endsWith(tr[i][0])) return raiz.slice(0, -1) + tr[i][1];
+    }
+    if ((conj === "er" || conj === "ir") && "aoáó".indexOf(t0) >= 0) {
+      if (raiz.endsWith("gu")) return raiz.slice(0, -2) + "g";
+      if (raiz.endsWith("g")) return raiz.slice(0, -1) + "j";
+      if (raiz.endsWith("c")) return raiz.slice(0, -1) + ("aeiouáéíóú".indexOf(raiz.slice(-2, -1)) >= 0 ? "zc" : "z");
+    }
+    return raiz;
+  }
+  function trocaUltima(raiz, de, para) {
+    var p = raiz.lastIndexOf(de);
+    return p >= 0 ? raiz.slice(0, p) + para + raiz.slice(p + de.length) : raiz;
+  }
+  function semAcentoLatino(s) { return trocarCaracteres(s, "áéíóú", "aeiou"); }
+  var ES_PREP = conjunto("de del en a al para por con sin sobre entre hasta que y o como contra desde tras ante bajo");
+
+  class LinguaES extends LinguaRomanica {
+    eh_infinitivo(w) { return has(ES_IRREG, w) || /^[a-záéíóúñü]+(ar|er|ir|ír)$/.test(w); }
+    possessivo_curto(w) {
+      var c = { "mío": "mi", "mía": "mi", "míos": "mis", "mías": "mis", "tuyo": "tu", "tuya": "tu",
+                "tuyos": "tus", "tuyas": "tus", "suyo": "su", "suya": "su", "suyos": "sus", "suyas": "sus" };
+      return has(c, w) ? c[w] : w;
+    }
+    separar_reflexivo(w) {
+      if (/^[a-záéíóúñü]+(ar|er|ir|ír)se$/.test(w)) return [w.slice(0, -2), true];
+      return [w, false];
+    }
+    com_reflexivo(forma, tempo, i) {
+      if (tempo === "imp" && i >= 3 && forma.endsWith("d")) return forma.slice(0, -1) + "os";
+      if (tempo === "imp" || tempo === "ger" || tempo === "inf") return forma + this.reflexivos[i];
+      return this.reflexivos[i] + " " + forma;
+    }
+    _irreg(inf) {
+      if (has(ES_IRREG, inf)) return [ES_IRREG[inf], "", inf];
+      for (var k = 0; k < ES_COMPOSTOS.length; k++) {
+        var base = ES_COMPOSTOS[k][0], pres = ES_COMPOSTOS[k][1];
+        if (inf.endsWith(base) && pres.indexOf(inf.slice(0, inf.length - base.length)) >= 0)
+          return [has(ES_IRREG, base) ? ES_IRREG[base] : {}, inf.slice(0, inf.length - base.length), base];
+      }
+      return [null, "", inf];
+    }
+    conj(inf, tempo, i) {
+      if (!this.eh_infinitivo(inf)) return null;
+      var r = this._irreg(inf), tab = r[0], pre = r[1], base = r[2];
+      if (tempo === "inf") return inf;
+      if (tempo === "mqp") {
+        var p = this.conj(inf, "part", 2);
+        return p ? this.conj("haber", "impf", i) + " " + p : null;
+      }
+      if (tab && Object.keys(tab).length) {
+        if (tempo === "imp" && has(tab, "imp")) return pre + tab6(tab.imp)[i >= 3 ? 1 : 0];
+        if (tempo === "imp" && i < 3 && has(tab, "pres")) return pre + tab6(tab.pres)[2];
+        if (has(tab, tempo) && tempo !== "fut") {
+          var v = tab[tempo];
+          return pre + (tempo === "ger" || tempo === "part" ? v : tab6(v)[i]);
+        }
+        if ((tempo === "fut" || tempo === "cond") && has(tab, "fut"))
+          return pre + tab.fut + tab6(tempo === "fut" ? ES_FUT : ES_COND)[i];
+      }
+      return pre ? pre + this._regular(base, tempo, i) : this._regular(inf, tempo, i);
+    }
+    _regular(inf, tempo, i) {
+      var conj = inf.endsWith("ír") ? "ir" : inf.slice(-2), raiz = inf.slice(0, -2), tab = ES_TERM[conj];
+      if (tempo === "fut" || tempo === "cond") return inf.replace(/ír/g, "ir") + tab6(tempo === "fut" ? ES_FUT : ES_COND)[i];
+      if (tempo === "imp") {
+        if (i >= 3) return raiz + tab.imp2;
+        return this._regular(inf, "pres", 2);
+      }
+      var uir = conj === "ir" && raiz.endsWith("u") && !fimEm(raiz, ["gu", "qu"]);
+      var eer = conj === "er" && fimEm(raiz, ["e", "a", "o"]);
+      var r;
+      if (tempo === "ger") {
+        if (uir || eer) return raiz + "yendo";
+        r = raiz;
+        if (conj === "ir" && (ES_E_IE.has(inf) || ES_E_I.has(inf))) r = trocaUltima(r, "e", "i");
+        else if (conj === "ir" && ES_O_UE.has(inf)) r = trocaUltima(r, "o", "u");
+        return r + tab.ger;
+      }
+      if (tempo === "part") return raiz + (eer ? "ído" : tab.part);
+      var term = tab6(tab[tempo])[i];
+      r = raiz;
+      var tonica = [0, 1, 2, 5].indexOf(i) >= 0;
+      if (tempo === "pres" || tempo === "subj") {
+        if (ES_E_IE.has(inf) && tonica) r = trocaUltima(r, "e", "ie");
+        else if (ES_O_UE.has(inf) && tonica) {
+          r = trocaUltima(r, "o", "ue");
+          if (r.startsWith("ue")) r = "h" + r;
+        } else if (ES_E_I.has(inf) && (tonica || tempo === "subj")) r = trocaUltima(r, "e", "i");
+        if (conj === "ir" && tempo === "subj" && !tonica) {
+          if (ES_E_IE.has(inf)) r = trocaUltima(r, "e", "i");
+          else if (ES_O_UE.has(inf)) r = trocaUltima(r, "o", "u");
+        }
+        if (uir && "aeo".indexOf(term.slice(0, 1)) >= 0 && !term.startsWith("i")) return r + "y" + term;
+      }
+      if (tempo === "perf") {
+        if (uir && (i === 2 || i === 5)) return r + (i === 2 ? "yó" : "yeron");
+        if (eer && (i === 2 || i === 5)) return r + (i === 2 ? "yó" : "yeron");
+        if (conj === "ir" && (i === 2 || i === 5)) {
+          if (ES_E_IE.has(inf) || ES_E_I.has(inf)) r = trocaUltima(r, "e", "i");
+          else if (ES_O_UE.has(inf)) r = trocaUltima(r, "o", "u");
+        }
+        if (conj === "ar" && i === 0) return esOrtografia(r, "é", conj) + term;
+      }
+      if ((tempo === "pres" || tempo === "subj") && (conj !== "ar" || tempo === "subj")) return esOrtografia(r, term, conj) + term;
+      return r + term;
+    }
+    genero(nome) {
+      var p = nome.toLowerCase();
+      if (this._FEM.has(p)) return "f";
+      if (this._MASC.has(p)) return "m";
+      if (fimEm(p, ["ción", "sión", "dad", "tad", "tud", "umbre", "ie", "is", "ez", "eza", "ura"])) return "f";
+      return p.endsWith("a") ? "f" : "m";
+    }
+    comum(nome) {
+      var p = nome.toLowerCase();
+      return !this._MASC.has(p) && fimEm(p, ["ista", "ita", "ota", "ata", "eta", "arca", "persa", "cida",
+                                             "ícola", "ense", "ante", "ente", "joven"]);
+    }
+    so_plural(nome) {
+      return ["tinieblas", "nupcias tinieblas", "exequias", "víveres", "entrañas", "primicias"].indexOf(nome.toLowerCase()) >= 0;
+    }
+    plural_palavra(p) {
+      var low = p.toLowerCase();
+      if (!p || !ehLetra(ultimo(p)) || ["lunes", "crisis", "tesis", "virus", "tórax"].indexOf(low) >= 0) return p;
+      if ("aeoáéó".indexOf(ultimo(low)) >= 0) return p + "s";
+      if ("iu".indexOf(ultimo(low)) >= 0) return p + "s";
+      if (low.endsWith("z")) return p.slice(0, -1) + "ces";
+      if (fimEm(low, ["s", "x"]) && !/[áéíóú]s$/.test(low) && low.length > 3 &&
+          !fimEm(low, ["és", "ás", "ís", "ós", "ús"]) && ["mes", "dios", "país", "res"].indexOf(low) < 0) return p;
+      if (/(ión|ón|án|én|ín|ún|és|ás|ís|ós|ús)$/.test(low)) return semAcentoLatino(p) + "es";
+      if (low === "joven") return "jóvenes";
+      return p + "es";
+    }
+    plural(frase) { return this._flex_frase(frase, null, true, false); }
+    fem_adj(w) {
+      var low = w.toLowerCase();
+      if (low.endsWith("o")) return w.slice(0, -1) + "a";
+      if (low.endsWith("or") && ["mejor", "peor", "mayor", "menor", "superior", "inferior",
+          "exterior", "interior", "anterior", "posterior"].indexOf(low) < 0) return w + "a";
+      if (low.endsWith("és")) return w.slice(0, -2) + "esa";
+      if (fimEm(low, ["án", "ón", "ín"])) return semAcentoLatino(w) + "a";
+      return w;
+    }
+    _flex_frase(frase, genero, plural, adjetivo) {
+      var palavras = frase.split(" ");
+      for (var k = 0; k < palavras.length; k++) {
+        var w = palavras[k];
+        if ((k > 0 && ES_PREP.has(w.toLowerCase())) || !w || !ehLetra(w[0])) break;
+        if (["no", "muy", "más", "menos", "bien", "mal", "tan", "ya"].indexOf(w.toLowerCase()) >= 0) continue;
+        if (adjetivo && genero === "f") w = this.fem_adj(w);
+        if (plural) w = this.plural_palavra(w);
+        palavras[k] = w;
+      }
+      return palavras.join(" ");
+    }
+    flexionar_adj(frase, genero, plural) { return this._flex_frase(frase, genero, plural, true); }
+  }
+  Object.assign(LinguaES.prototype, {
+    codigo: "es", atonos_acus: new Set(["lo", "la", "los", "las"]), art_com_possessivo: false,
+    SER: "ser", ESTAR: "estar", TENDO: "habiendo", negacoes: ["no"], artigos: ["el", "la", "los", "las"],
+    artigo_inicial: /^(el|la|los|las) /, reflexivos: ["me", "te", "se", "nos", "os", "se"], estar: "estar",
+    em_entrar: "en", adverbiais: { "τέλος": "por fin", "ἀρχήν": "al principio" },
+    fixas: { "ταῦτα": "estas cosas", "τοῦτο": "esto", "ἐκεῖνα": "aquellas cosas", "ἐκεῖνο": "aquello",
+             "τάδε": "estas cosas", "τόδε": "esto" },
+    uns_outros: { uns: ["uno", "una", "unos", "unas"], outros: ["otro", "otra", "otros", "otras"],
+                  ele: ["él", "ella", "ellos", "ellas"] },
+    atonos: { "me": "me", "a mí": "me", "te": "te", "a ti": "te", "nos": "nos", "a nosotros": "nos",
+              "os": "os", "a vosotros": "os", "a él": "le", "a ella": "le", "a ellos": "les", "a ellas": "les",
+              "él": "lo", "ella": "la", "ellos": "los", "ellas": "las" },
+    _FEM: conjunto("mano nave flor ley luz paz voz vez noche muerte fe sed red tribu imagen orden razón " +
+      "nación canción lección prisión visión región religión estación pasión opinión multitud gente mente " +
+      "arte fuente frente parte suerte tarde carne llave fiebre nieve torre serpiente simiente corriente " +
+      "sangre calle clase base frase fase cárcel piel miel sal sien col hiel mies hambre muchedumbre " +
+      "costumbre cumbre lumbre tinieblas nupcias servidumbre certidumbre podredumbre virtud juventud salud quietud mujer madre gloria"),
+    _MASC: conjunto("día mapa problema poema sistema profeta planeta cometa clima tema idioma drama programa " +
+      "diadema dilema emblema enigma esquema fantasma lema prisma síntoma teorema axioma dogma estigma carisma " +
+      "aroma cisma diploma patriarca monarca papa poeta atleta pirata tetrarca guía déspota idiota hipócrita corazón pan sol mar")
+  });
+  (function () {
+    var L = new LinguaES(), s = new Set();
+    ("bueno malo grande pequeño nuevo viejo todo mucho poco otro mismo propio primero último santo " +
+     "único cierto tal cada ambos varios demás mi tu su nuestro vuestro este ese aquel tanto cuanto " +
+     "cualquier ninguno alguno segundo tercero mero sumo pleno largo breve antiguo pobre").split(" ").forEach(function (a) {
+      [a, L.plural_palavra(a), L.fem_adj(a), L.plural_palavra(L.fem_adj(a))].forEach(function (w) { s.add(w); });
+    });
+    LinguaES.prototype.antepostos = s;
+  })();
+
+  function capitalizar(s) { return s ? s[0].toUpperCase() + s.slice(1).toLowerCase() : s; }
+  function pyMatchIni(re, s) { var m = re.exec(s); return m && m.index === 0 ? m : null; }
+
+  // --- italiano ---------------------------------------------------------------------
+  var IT_TERM = {
+    are: { pres: "o i a iamo ate ano", impf: "avo avi ava avamo avate avano", perf: "ai asti ò ammo aste arono",
+           subj: "i i i iamo iate ino", ger: "ando", part: "ato", imp: "a ate", fut: "er" },
+    ere: { pres: "o i e iamo ete ono", impf: "evo evi eva evamo evate evano", perf: "ei esti é emmo este erono",
+           subj: "a a a iamo iate ano", ger: "endo", part: "uto", imp: "i ete", fut: "er" },
+    ire: { pres: "o i e iamo ite ono", impf: "ivo ivi iva ivamo ivate ivano", perf: "ii isti ì immo iste irono",
+           subj: "a a a iamo iate ano", ger: "endo", part: "ito", imp: "i ite", fut: "ir" }
+  };
+  var IT_FUT = "ò ai à emo ete anno", IT_COND = "ei esti ebbe emmo este ebbero";
+  var IT_IRREG = {
+    "essere": { pres: "sono sei è siamo siete sono", impf: "ero eri era eravamo eravate erano",
+                perf: "fui fosti fu fummo foste furono", fut: "sar", subj: "sia sia sia siamo siate siano",
+                ger: "essendo", part: "stato", imp: "sii siate" },
+    "avere": { pres: "ho hai ha abbiamo avete hanno", perf: "ebbi avesti ebbe avemmo aveste ebbero",
+               fut: "avr", subj: "abbia abbia abbia abbiamo abbiate abbiano", imp: "abbi abbiate" },
+    "andare": { pres: "vado vai va andiamo andate vanno", fut: "andr", subj: "vada vada vada andiamo andiate vadano",
+                imp: "va' andate" },
+    "fare": { pres: "faccio fai fa facciamo fate fanno", impf: "facevo facevi faceva facevamo facevate facevano",
+              perf: "feci facesti fece facemmo faceste fecero", fut: "far",
+              subj: "faccia faccia faccia facciamo facciate facciano", ger: "facendo", part: "fatto", imp: "fa' fate" },
+    "dire": { pres: "dico dici dice diciamo dite dicono", impf: "dicevo dicevi diceva dicevamo dicevate dicevano",
+              perf: "dissi dicesti disse dicemmo diceste dissero", fut: "dir",
+              subj: "dica dica dica diciamo diciate dicano", ger: "dicendo", part: "detto", imp: "di' dite" },
+    "venire": { pres: "vengo vieni viene veniamo venite vengono", perf: "venni venisti venne venimmo veniste vennero",
+                fut: "verr", subj: "venga venga venga veniamo veniate vengano", part: "venuto" },
+    "tenere": { pres: "tengo tieni tiene teniamo tenete tengono", perf: "tenni tenesti tenne tenemmo teneste tennero",
+                fut: "terr", subj: "tenga tenga tenga teniamo teniate tengano" },
+    "potere": { pres: "posso puoi può possiamo potete possono", fut: "potr", subj: "possa possa possa possiamo possiate possano" },
+    "volere": { pres: "voglio vuoi vuole vogliamo volete vogliono", perf: "volli volesti volle volemmo voleste vollero",
+                fut: "vorr", subj: "voglia voglia voglia vogliamo vogliate vogliano" },
+    "dovere": { pres: "devo devi deve dobbiamo dovete devono", fut: "dovr", subj: "debba debba debba dobbiamo dobbiate debbano" },
+    "sapere": { pres: "so sai sa sappiamo sapete sanno", perf: "seppi sapesti seppe sapemmo sapeste seppero",
+                fut: "sapr", subj: "sappia sappia sappia sappiamo sappiate sappiano", imp: "sappi sappiate" },
+    "dare": { pres: "do dai dà diamo date danno", perf: "diedi desti diede demmo deste diedero", fut: "dar",
+              subj: "dia dia dia diamo diate diano", imp: "da' date" },
+    "stare": { pres: "sto stai sta stiamo state stanno", perf: "stetti stesti stette stemmo steste stettero",
+               fut: "star", subj: "stia stia stia stiamo stiate stiano", imp: "sta' state" },
+    "vedere": { perf: "vidi vedesti vide vedemmo vedeste videro", fut: "vedr", part: "visto" },
+    "uscire": { pres: "esco esci esce usciamo uscite escono", subj: "esca esca esca usciamo usciate escano" },
+    "salire": { pres: "salgo sali sale saliamo salite salgono", subj: "salga salga salga saliamo saliate salgano" },
+    "rimanere": { pres: "rimango rimani rimane rimaniamo rimanete rimangono", fut: "rimarr",
+                  subj: "rimanga rimanga rimanga rimaniamo rimaniate rimangano" },
+    "morire": { pres: "muoio muori muore moriamo morite muoiono", part: "morto", subj: "muoia muoia muoia moriamo moriate muoiano" },
+    "bere": { pres: "bevo bevi beve beviamo bevete bevono", impf: "bevevo bevevi beveva bevevamo bevevate bevevano",
+              perf: "bevvi bevesti bevve bevemmo beveste bevvero", fut: "berr", ger: "bevendo", part: "bevuto",
+              subj: "beva beva beva beviamo beviate bevano" },
+    "porre": { pres: "pongo poni pone poniamo ponete pongono", impf: "ponevo ponevi poneva ponevamo ponevate ponevano",
+               perf: "posi ponesti pose ponemmo poneste posero", fut: "porr", ger: "ponendo", part: "posto",
+               subj: "ponga ponga ponga poniamo poniate pongano", imp: "poni ponete" },
+    "durre": { pres: "duco duci duce duciamo ducete ducono", impf: "ducevo ducevi duceva ducevamo ducevate ducevano",
+               perf: "dussi ducesti dusse ducemmo duceste dussero", fut: "durr", ger: "ducendo", part: "dotto",
+               subj: "duca duca duca duciamo duciate ducano", imp: "duci ducete" },
+    "trarre": { pres: "traggo trai trae traiamo traete traggono", impf: "traevo traevi traeva traevamo traevate traevano",
+                perf: "trassi traesti trasse traemmo traeste trassero", fut: "trarr", ger: "traendo", part: "tratto",
+                subj: "tragga tragga tragga traiamo traiate traggano" },
+    "sciogliere": { pres: "sciolgo sciogli scioglie sciogliamo sciogliete sciolgono",
+                    subj: "sciolga sciolga sciolga sciogliamo sciogliate sciolgano" },
+    "scegliere": { pres: "scelgo scegli sceglie scegliamo scegliete scelgono", subj: "scelga scelga scelga scegliamo scegliate scelgano" },
+    "togliere": { pres: "tolgo togli toglie togliamo togliete tolgono", subj: "tolga tolga tolga togliamo togliate tolgano" },
+    "cogliere": { pres: "colgo cogli coglie cogliamo cogliete colgono", subj: "colga colga colga cogliamo cogliate colgano" },
+    "sedere": { pres: "siedo siedi siede sediamo sedete siedono", subj: "sieda sieda sieda sediamo sediate siedano" },
+    "parere": { pres: "paio pari pare paiamo parete paiono", fut: "parr" },
+    "piacere": { pres: "piaccio piaci piace piacciamo piacete piacciono" },
+    "tacere": { pres: "taccio taci tace tacciamo tacete tacciono" },
+    "valere": { pres: "valgo vali vale valiamo valete valgono", fut: "varr" },
+    "apparire": { pres: "appaio appari appare appariamo apparite appaiono" },
+    "cuocere": { pres: "cuocio cuoci cuoce cuociamo cuocete cuociono" },
+    "nuocere": { pres: "nuoccio nuoci nuoce nuociamo nuocete nuocciono" },
+    "udire": { pres: "odo odi ode udiamo udite odono", subj: "oda oda oda udiamo udiate odano" }
+  };
+  var IT_REMOTO = {
+    "prendere": ["pres", "preso"], "mettere": ["mis", "messo"], "scrivere": ["scriss", "scritto"],
+    "leggere": ["less", "letto"], "vivere": ["viss", "vissuto"], "chiedere": ["chies", "chiesto"],
+    "rispondere": ["rispos", "risposto"], "correre": ["cors", "corso"], "vincere": ["vins", "vinto"],
+    "perdere": ["pers", "perso"], "uccidere": ["uccis", "ucciso"], "decidere": ["decis", "deciso"],
+    "chiudere": ["chius", "chiuso"], "nascere": ["nacqu", "nato"], "conoscere": ["conobb", "conosciuto"],
+    "crescere": ["crebb", "cresciuto"], "cadere": ["cadd", "caduto"], "rompere": ["rupp", "rotto"],
+    "muovere": ["moss", "mosso"], "piangere": ["pians", "pianto"], "giungere": ["giuns", "giunto"],
+    "porgere": ["pors", "porto"], "spingere": ["spins", "spinto"], "dipingere": ["dipins", "dipinto"],
+    "accendere": ["aces", "acceso"], "scendere": ["sces", "sceso"], "difendere": ["difes", "difeso"],
+    "offendere": ["offes", "offeso"], "rendere": ["res", "reso"], "spendere": ["spes", "speso"],
+    "ridere": ["ris", "riso"], "dividere": ["divis", "diviso"], "nascondere": ["nascos", "nascosto"],
+    "mordere": ["mors", "morso"], "spegnere": ["spens", "spento"], "piacere": ["piacqu", "piaciuto"],
+    "tacere": ["tacqu", "taciuto"], "valere": ["vals", "valso"], "parere": ["parv", "parso"],
+    "cuocere": ["coss", "cotto"], "discutere": ["discuss", "discusso"], "esprimere": ["espress", "espresso"],
+    "apparire": ["apparv", "apparso"], "sciogliere": ["sciols", "sciolto"], "scegliere": ["scels", "scelto"],
+    "togliere": ["tols", "tolto"], "cogliere": ["cols", "colto"], "tenere": ["tenn", "tenuto"],
+    "venire": ["venn", "venuto"], "volere": ["voll", "voluto"], "sapere": ["sepp", "saputo"],
+    "vedere": ["vid", "visto"], "rimanere": ["rimas", "rimasto"], "bere": ["bevv", "bevuto"],
+    "fare": ["fec", "fatto"], "dire": ["diss", "detto"], "porre": ["pos", "posto"], "durre": ["duss", "dotto"],
+    "trarre": ["trass", "tratto"], "stringere": ["strins", "stretto"], "fingere": ["fins", "finto"],
+    "volgere": ["vols", "volto"], "sorgere": ["sors", "sorto"], "scorgere": ["scors", "scorto"],
+    "assumere": ["assuns", "assunto"], "redimere": ["redens", "redento"], "uccidere ": ["uccis", "ucciso"],
+    "fondere": ["fus", "fuso"], "invadere": ["invas", "invaso"], "evadere": ["evas", "evaso"],
+    "persuadere": ["persuas", "persuaso"], "radere": ["ras", "raso"], "ledere": ["les", "leso"],
+    "conquidere": ["conquis", "conquiso"], "affiggere": ["affiss", "affisso"], "friggere": ["friss", "fritto"],
+    "reggere": ["ress", "retto"], "proteggere": ["protess", "protetto"], "distruggere": ["distruss", "distrutto"],
+    "struggere": ["struss", "strutto"], "trafiggere": ["trafiss", "trafitto"], "sconfiggere": ["sconfiss", "sconfitto"],
+    "mungere": ["muns", "munto"], "pungere": ["puns", "punto"], "ungere": ["uns", "unto"], "torcere": ["tors", "torto"]
+  };
+  var IT_PART = { "aprire": "aperto", "offrire": "offerto", "coprire": "coperto", "soffrire": "sofferto",
+    "morire": "morto", "essere": "stato", "scoprire": "scoperto", "ricoprire": "ricoperto" };
+  var IT_PREFIXOS = ["ri", "com", "con", "per", "pro", "am", "ap", "pre", "di", "sor", "ac", "sop", "trat", "ot",
+    "man", "sos", "dis", "ap", "ad", "in", "e", "s", "de", "pos", "sup", "es", "im", "op", "trasm",
+    "sotto", "inter", "contrad", "contraf", "sottom", "tras", "ab", "a", "o", "re", "sod", "contro",
+    "intro", "pro", "se", "con", "estra", "di", "de", "at", "con", "pre", "bene", "male", "sovra", "sopra"];
+  var IT_ISC = conjunto("finire capire preferire pulire spedire costruire unire colpire punire obbedire ubbidire guarire " +
+    "fiorire stabilire sparire ferire tradire impedire restituire contribuire distribuire sostituire suggerire gestire " +
+    "agire reagire definire istruire garantire abolire aderire arricchire impallidire inserire percepire proibire " +
+    "riferire trasferire zittire seppellire esaurire condire chiarire custodire digerire fornire gradire inghiottire " +
+    "ammonire bandire fallire smarrire stupire intuire attribuire diminuire eseguire largire perire nutrire");
+  var IT_ESSERE = conjunto("andare venire essere stare partire arrivare entrare uscire tornare morire nascere cadere salire " +
+    "scendere fuggire diventare divenire rimanere restare giungere apparire sembrare accadere succedere correre " +
+    "ritornare sorgere sparire crescere");
+  var IT_BASES = (function () {
+    var s = new Set(Object.keys(IT_IRREG).concat(Object.keys(IT_REMOTO), Object.keys(IT_PART)));
+    return Array.from(s).sort(function (a, b) { return b.length - a.length; });
+  })();
+  var IT_PREP = conjunto("di del della dei degli delle dello in nel nella nei negli nelle a al alla ai agli alle per " +
+    "con su sul sulla tra fra da dal dalla che e o come contro verso senza sopra sotto");
+
+  class LinguaIT extends LinguaRomanica {
+    _forma(w, tempo, i, voz, fem) {
+      var br = this.separar_reflexivo(w);
+      if (br[1] && tempo === "mqp") {
+        var p = this.conj(br[0], "part", 2);
+        if (p) return this.reflexivos[i] + " " + this.conj("essere", "impf", i) + " " +
+                      this.flexionar_adj(p, fem ? "f" : "m", i >= 3);
+      }
+      return super._forma(w, tempo, i, voz, fem);
+    }
+    eh_infinitivo(w) { return has(IT_IRREG, w) || /^[a-zàèéìòù']+(are|ere|ire|rre)$/.test(w); }
+    separar_reflexivo(w) {
+      if (/^[a-zàèéìòù]+(ar|er|ir|r)si$/.test(w)) return [w.slice(0, -2) + "e", true];
+      return [w, false];
+    }
+    _base(inf) {
+      for (var k = 0; k < IT_BASES.length; k++) {
+        var b = IT_BASES[k].trim();
+        if (inf === b) return [has(IT_IRREG, b) ? IT_IRREG[b] : {}, "", b];
+        if (inf.endsWith(b) && IT_PREFIXOS.indexOf(inf.slice(0, inf.length - b.length)) >= 0 && b.length >= 4)
+          return [has(IT_IRREG, b) ? IT_IRREG[b] : {}, inf.slice(0, inf.length - b.length), b];
+      }
+      if (inf.endsWith("durre")) return [IT_IRREG.durre, inf.slice(0, -5), "durre"];
+      return [{}, "", inf];
+    }
+    conj(inf, tempo, i) {
+      if (!this.eh_infinitivo(inf)) return null;
+      if (tempo === "inf") return inf;
+      var r = this._base(inf), tab = r[0], pre = r[1], base = r[2];
+      if (tempo === "mqp") {
+        var p = this.conj(inf, "part", 2);
+        if (!p) return null;
+        if (IT_ESSERE.has(base) || IT_ESSERE.has(inf)) return this.conj("essere", "impf", i) + " " + this.flexionar_adj(p, "m", i >= 3);
+        return this.conj("avere", "impf", i) + " " + p;
+      }
+      if (tempo === "imp" && has(tab, "imp")) return pre + tab6(tab.imp)[i >= 3 ? 1 : 0];
+      if (has(tab, tempo) && tempo !== "fut") {
+        var v = tab[tempo];
+        return pre + (tempo === "ger" || tempo === "part" ? v : tab6(v)[i]);
+      }
+      if ((tempo === "fut" || tempo === "cond") && has(tab, "fut")) return pre + tab.fut + tab6(tempo === "fut" ? IT_FUT : IT_COND)[i];
+      var rem = (has(IT_REMOTO, base) && IT_REMOTO[base]) || (has(IT_REMOTO, base + " ") && IT_REMOTO[base + " "]) || null;
+      if (tempo === "part") {
+        if (has(IT_PART, base)) return pre + IT_PART[base];
+        if (rem) return pre + rem[1];
+      }
+      if (tempo === "perf" && rem && [0, 2, 5].indexOf(i) >= 0) return pre + rem[0] + ["i", "", "e", "", "", "ero"][i];
+      if (base === "durre") return null;
+      if (pre) { var rr = this._regular(base, tempo, i); return rr === null ? null : pre + rr; }
+      return this._regular(inf, tempo, i);
+    }
+    _regular(inf, tempo, i) {
+      var conj = inf.slice(-3);
+      if (!has(IT_TERM, conj)) return null;
+      var raiz = inf.slice(0, -3), tab = IT_TERM[conj], isc = conj === "ire" && IT_ISC.has(inf), r;
+      if (tempo === "fut" || tempo === "cond") {
+        r = raiz;
+        if (conj === "are") {
+          if (fimEm(r, ["c", "g"])) r += "h";
+          else if (fimEm(r, ["ci", "gi"])) r = r.slice(0, -1);
+        }
+        return r + tab.fut + tab6(tempo === "fut" ? IT_FUT : IT_COND)[i];
+      }
+      if (tempo === "ger" || tempo === "part") return raiz + tab[tempo];
+      if (tempo === "imp") {
+        if (i >= 3) return raiz + tab6(tab.imp)[1];
+        if (isc) return raiz + "isci";
+        return raiz + tab6(tab.imp)[0];
+      }
+      var term = tab6(tab[tempo])[i];
+      r = raiz;
+      if (isc && (tempo === "pres" || tempo === "subj") && [0, 1, 2, 5].indexOf(i) >= 0) r = raiz + "isc";
+      if (iniEm(term, ["i", "e"])) {
+        if (fimEm(r, ["c", "g"]) && conj === "are") r += "h";
+        else if (fimEm(r, ["ci", "gi"]) || (r.endsWith("i") && term.startsWith("i"))) r = r.slice(0, -1);
+      }
+      return r + term;
+    }
+    genero(nome) {
+      var p = nome.toLowerCase();
+      if (this._FEM.has(p)) return "f";
+      if (this._MASC.has(p)) return "m";
+      if (fimEm(p, ["zione", "sione", "tà", "tù", "trice", "tudine", "ie", "i"])) return "f";
+      return p.endsWith("a") ? "f" : "m";
+    }
+    comum(nome) {
+      return !this._MASC.has(nome.toLowerCase()) &&
+        fimEm(nome.toLowerCase(), ["ista", "ita", "ota", "ata", "eta", "arca", "cida", "ense", "ante", "ente"]);
+    }
+    so_plural(nome) { return ["tenebre", "nozze", "viscere", "esequie", "ferie", "primizie"].indexOf(nome.toLowerCase()) >= 0; }
+    plural_palavra(w, genero) {
+      var low = w.toLowerCase();
+      var irreg = { "mio": "miei", "tuo": "tuoi", "suo": "suoi", "uomo": "uomini", "dio": "dei", "bue": "buoi",
+        "mano": "mani", "uovo": "uova", "re": "re", "ala": "ali", "arma": "armi", "tempio": "templi", "amico": "amici",
+        "nemico": "nemici", "greco": "greci", "porco": "porci", "medico": "medici", "mago": "magi", "dito": "dita",
+        "labbro": "labbra", "osso": "ossa", "braccio": "braccia", "ginocchio": "ginocchia" };
+      if (has(irreg, low)) return w[0] + irreg[low].slice(1);
+      if (!w || !ehLetra(ultimo(w)) || "àèéìòù".indexOf(ultimo(low)) >= 0 || "aeio".indexOf(ultimo(low)) < 0) return w;
+      if (low.endsWith("io") && !low.endsWith("ìo")) return w.slice(0, -1);
+      if (low.endsWith("co")) return w.slice(0, -1) + (low.endsWith("ico") && low.length > 5 ? "i" : "hi");
+      if (low.endsWith("go")) return w.slice(0, -1) + "hi";
+      if (fimEm(low, ["ca", "ga"])) {
+        if (genero === "m" || this._MASC.has(low)) return w.slice(0, -1) + "hi";
+        return w.slice(0, -1) + "he";
+      }
+      if (fimEm(low, ["cia", "gia"])) return "aeiou".indexOf(low.slice(-4, -3)) < 0 ? w.slice(0, -2) + "e" : w.slice(0, -1) + "e";
+      if (low.endsWith("a")) return w.slice(0, -1) + (genero === "m" || this._MASC.has(low) || fimEm(low, ["ista", "eta", "ma"]) ? "i" : "e");
+      return w.slice(0, -1) + "i";
+    }
+    plural(frase) { return this._flex_frase(frase, null, true, false); }
+    fem_adj(w) {
+      var low = w.toLowerCase();
+      if (low.endsWith("o")) return w.slice(0, -1) + "a";
+      if (low.endsWith("tore")) return w.slice(0, -4) + "trice";
+      return w;
+    }
+    _flex_frase(frase, genero, plural, adjetivo) {
+      var palavras = frase.split(" ");
+      for (var k = 0; k < palavras.length; k++) {
+        var w = palavras[k];
+        if ((k > 0 && IT_PREP.has(w.toLowerCase())) || !w || !ehLetra(w[0]) || w.indexOf("'") >= 0) break;
+        if (["non", "molto", "più", "meno", "bene", "male", "così", "già", "assai"].indexOf(w.toLowerCase()) >= 0) continue;
+        if (adjetivo && genero === "f") w = this.fem_adj(w);
+        if (plural) {
+          w = this.plural_palavra(w, adjetivo ? null : genero);
+          if (adjetivo && genero === "f" && w.endsWith("i") && palavras[k].toLowerCase().endsWith("o")) w = w.slice(0, -1) + "e";
+        }
+        palavras[k] = w;
+      }
+      return palavras.join(" ");
+    }
+    flexionar_adj(frase, genero, plural) { return this._flex_frase(frase, genero, plural, true); }
+  }
+  Object.assign(LinguaIT.prototype, {
+    codigo: "it", atonos_acus: new Set(["lo", "la", "li"]), SER: "essere", ESTAR: null, TENDO: "avendo",
+    QUE_SUBJ: "che", QUE_REL: "che", negacoes: ["non"], artigos: ["il", "la", "i", "le"],
+    artigo_inicial: /^(?:(il|lo|la|i|gli|le) |l')/, reflexivos: ["mi", "ti", "si", "ci", "vi", "si"], em_entrar: "in",
+    adverbiais: { "τέλος": "infine", "ἀρχήν": "all'inizio" },
+    fixas: { "ταῦτα": "queste cose", "τοῦτο": "questo", "ἐκεῖνα": "quelle cose", "ἐκεῖνο": "quello",
+             "τάδε": "queste cose", "τόδε": "questo" },
+    uns_outros: { uns: ["uno", "una", "alcuni", "alcune"], outros: ["l'altro", "l'altra", "altri", "altre"],
+                  ele: ["egli", "ella", "essi", "esse"] },
+    artigo_subst: { "il": "colui", "la": "colei", "i": "coloro", "le": "coloro", "lo": "colui", "gli": "coloro" },
+    atonos: { "mi": "mi", "a me": "mi", "ti": "ti", "a te": "ti", "ci": "ci", "a noi": "ci", "vi": "vi",
+              "a voi": "vi", "a lui": "gli", "a lei": "le", "lui": "lo", "lei": "la", "loro": "li" },
+    _FEM: conjunto("mano nave città virtù gente mente arte fonte fronte parte sorte notte morte legge luce pace voce " +
+      "volta carne chiave febbre neve torre serpe sete fame sorgente corrente madre moglie classe radice croce " +
+      "pelle fede specie serie superficie immagine origine ragione nazione canzone lezione prigione visione " +
+      "regione religione stagione passione opinione moltitudine solitudine gratitudine schiavitù gioventù salute tribù lode"),
+    _MASC: conjunto("giorno problema poema sistema profeta pianeta cometa clima tema idioma dramma programma " +
+      "diadema dilemma emblema enigma schema fantasma prisma sintomo teorema assioma dogma stigma carisma " +
+      "aroma scisma diploma patriarca monarca papa poeta atleta pirata tetrarca despota idiota ipocrita " +
+      "cuore pane sole mare fiore re dio padre fratello")
+  });
+  (function () {
+    var L = new LinguaIT(), s = new Set();
+    ("buono cattivo grande piccolo nuovo vecchio tutto molto poco altro stesso proprio primo ultimo " +
+     "santo unico certo tale ogni ambo vari mio tuo suo nostro vostro questo quello tanto quanto " +
+     "qualche nessuno alcuno secondo terzo mero sommo pieno lungo breve antico povero bello").split(" ").forEach(function (a) {
+      [a, L.plural_palavra(a), L.fem_adj(a), L.flexionar_adj(a, "f", true)].forEach(function (w) { s.add(w); });
+    });
+    LinguaIT.prototype.antepostos = s;
+  })();
+
+  // --- francês ----------------------------------------------------------------------
+  var FR_IRREG = {
+    "être": { pres: "suis es est sommes êtes sont", impf: "ét", ps: ["f", "u"], fut: "ser",
+              subj: "sois sois soit soyons soyez soient", part: "été", ger: "étant", imp: "sois soyez" },
+    "avoir": { pres: "ai as a avons avez ont", impf: "av", ps: ["e", "u"], fut: "aur",
+               subj: "aie aies ait ayons ayez aient", part: "eu", ger: "ayant", imp: "aie ayez" },
+    "aller": { pres: "vais vas va allons allez vont", fut: "ir", subj: "aille ailles aille allions alliez aillent", imp: "va allez" },
+    "faire": { pres: "fais fais fait faisons faites font", impf: "fais", ps: ["f", "i"], fut: "fer",
+               subj: "fasse fasses fasse fassions fassiez fassent", part: "fait", ger: "faisant", imp: "fais faites" },
+    "dire": { pres: "dis dis dit disons dites disent", impf: "dis", ps: ["d", "i"], part: "dit", ger: "disant", imp: "dis dites" },
+    "venir": { pres: "viens viens vient venons venez viennent", ps: ["v", "in"], fut: "viendr",
+               subj: "vienne viennes vienne venions veniez viennent", part: "venu" },
+    "tenir": { pres: "tiens tiens tient tenons tenez tiennent", ps: ["t", "in"], fut: "tiendr",
+               subj: "tienne tiennes tienne tenions teniez tiennent", part: "tenu" },
+    "pouvoir": { pres: "peux peux peut pouvons pouvez peuvent", ps: ["p", "u"], fut: "pourr",
+                 subj: "puisse puisses puisse puissions puissiez puissent", part: "pu" },
+    "vouloir": { pres: "veux veux veut voulons voulez veulent", ps: ["voul", "u"], fut: "voudr",
+                 subj: "veuille veuilles veuille voulions vouliez veuillent", part: "voulu", imp: "veuille veuillez" },
+    "savoir": { pres: "sais sais sait savons savez savent", ps: ["s", "u"], fut: "saur",
+                subj: "sache saches sache sachions sachiez sachent", part: "su", ger: "sachant", imp: "sache sachez" },
+    "devoir": { pres: "dois dois doit devons devez doivent", ps: ["d", "u"], fut: "devr",
+                subj: "doive doives doive devions deviez doivent", part: "dû" },
+    "voir": { pres: "vois vois voit voyons voyez voient", ps: ["v", "i"], fut: "verr",
+              subj: "voie voies voie voyions voyiez voient", part: "vu" },
+    "prendre": { pres: "prends prends prend prenons prenez prennent", ps: ["pr", "i"],
+                 subj: "prenne prennes prenne prenions preniez prennent", part: "pris" },
+    "mettre": { pres: "mets mets met mettons mettez mettent", ps: ["m", "i"], part: "mis" },
+    "croire": { pres: "crois crois croit croyons croyez croient", ps: ["cr", "u"],
+                subj: "croie croies croie croyions croyiez croient", part: "cru" },
+    "boire": { pres: "bois bois boit buvons buvez boivent", ps: ["b", "u"],
+               subj: "boive boives boive buvions buviez boivent", part: "bu" },
+    "écrire": { pres: "écris écris écrit écrivons écrivez écrivent", ps: ["écriv", "i"], part: "écrit" },
+    "lire": { pres: "lis lis lit lisons lisez lisent", ps: ["l", "u"], part: "lu" },
+    "rire": { pres: "ris ris rit rions riez rient", ps: ["r", "i"], part: "ri" },
+    "suivre": { pres: "suis suis suit suivons suivez suivent", ps: ["suiv", "i"], part: "suivi" },
+    "vivre": { pres: "vis vis vit vivons vivez vivent", ps: ["véc", "u"], part: "vécu" },
+    "connaître": { pres: "connais connais connaît connaissons connaissez connaissent", ps: ["conn", "u"], part: "connu" },
+    "paraître": { pres: "parais parais paraît paraissons paraissez paraissent", ps: ["par", "u"], part: "paru" },
+    "naître": { pres: "nais nais naît naissons naissez naissent", ps: ["naqu", "i"], part: "né" },
+    "plaire": { pres: "plais plais plaît plaisons plaisez plaisent", ps: ["pl", "u"], part: "plu" },
+    "taire": { pres: "tais tais tait taisons taisez taisent", ps: ["t", "u"], part: "tu" },
+    "mourir": { pres: "meurs meurs meurt mourons mourez meurent", ps: ["mour", "u"], fut: "mourr",
+                subj: "meure meures meure mourions mouriez meurent", part: "mort" },
+    "courir": { pres: "cours cours court courons courez courent", ps: ["cour", "u"], fut: "courr", part: "couru" },
+    "fuir": { pres: "fuis fuis fuit fuyons fuyez fuient", ps: ["fu", "i"],
+              subj: "fuie fuies fuie fuyions fuyiez fuient", part: "fui" },
+    "acquérir": { pres: "acquiers acquiers acquiert acquérons acquérez acquièrent", ps: ["acqu", "i"],
+                  fut: "acquerr", subj: "acquière acquières acquière acquérions acquériez acquièrent", part: "acquis" },
+    "recevoir": { pres: "reçois reçois reçoit recevons recevez reçoivent", ps: ["reç", "u"], fut: "recevr",
+                  subj: "reçoive reçoives reçoive recevions receviez reçoivent", part: "reçu" },
+    "valoir": { pres: "vaux vaux vaut valons valez valent", ps: ["val", "u"], fut: "vaudr",
+                subj: "vaille vailles vaille valions valiez vaillent", part: "valu" },
+    "falloir": { pres: "faut faut faut faut faut faut", ps: ["fall", "u"], fut: "faudr", part: "fallu" },
+    "asseoir": { pres: "assieds assieds assied asseyons asseyez asseyent", ps: ["ass", "i"], fut: "assiér", part: "assis" },
+    "vaincre": { pres: "vaincs vaincs vainc vainquons vainquez vainquent", ps: ["vainqu", "i"], part: "vaincu" },
+    "conclure": { pres: "conclus conclus conclut concluons concluez concluent", ps: ["concl", "u"], part: "conclu" },
+    "résoudre": { pres: "résous résous résout résolvons résolvez résolvent", ps: ["résol", "u"], part: "résolu" },
+    "envoyer": { fut: "enverr" },
+    "ouvrir": { part: "ouvert" }, "offrir": { part: "offert" }, "couvrir": { part: "couvert" },
+    "souffrir": { part: "souffert" }, "cueillir": { fut: "cueiller" }
+  };
+  var FR_COMPOSTOS = [["venir", ["con", "de", "inter", "pré", "pro", "re", "sou", "sur", "ad", "par", "contre", "sur"]],
+    ["tenir", ["ap", "con", "dé", "ob", "main", "re", "sou", "abs", "entre", "at"]],
+    ["prendre", ["com", "ap", "re", "sur", "entre", "dé", "é"]],
+    ["mettre", ["ad", "com", "dé", "o", "per", "pro", "re", "sou", "trans", "ad", "s'en"]],
+    ["faire", ["dé", "re", "satis", "contre", "par", "sur"]], ["dire", ["contre", "inter", "pré", "re", "mé"]],
+    ["voir", ["pré", "re", "entre", "pour"]], ["écrire", ["dé", "ins", "pres", "pros", "sous", "trans", "ré"]],
+    ["suivre", ["pour", "pour"]], ["vivre", ["re", "sur"]], ["connaître", ["re", "mé"]],
+    ["paraître", ["ap", "com", "dis", "re"]], ["courir", ["ac", "con", "dis", "par", "re", "se", "en"]],
+    ["mourir", []], ["fuir", ["en", "s'en"]], ["recevoir", []], ["ouvrir", ["ré", "entr"]],
+    ["couvrir", ["dé", "re", "re"]], ["offrir", []], ["croire", []], ["battre", ["com", "dé", "a", "re", "s'"]],
+    ["rompre", ["cor", "inter"]], ["conclure", ["ex", "in"]]];
+  var FR_DOBRA = conjunto("appeler rappeler épeler renouveler jeter rejeter projeter feuilleter étinceler ficeler niveler cacheter");
+  var FR_TROIS_IR = conjunto("partir sortir dormir sentir servir mentir venir tenir courir mourir ouvrir offrir couvrir " +
+    "souffrir découvrir recouvrir cueillir accueillir recueillir fuir acquérir conquérir requérir vêtir bouillir " +
+    "faillir assaillir tressaillir consentir ressentir pressentir repartir ressortir endormir desservir mourir enfuir " +
+    "devenir revenir convenir intervenir parvenir provenir prévenir souvenir subvenir survenir obtenir retenir " +
+    "maintenir contenir détenir appartenir soutenir entretenir");
+  var FR_ETRE = conjunto("aller venir arriver partir entrer sortir monter descendre naître mourir tomber rester retourner " +
+    "devenir revenir parvenir intervenir passer");
+  var FR_PREP = conjunto("de du des d' en dans à au aux pour par avec sans sur sous entre jusqu que et ou comme contre " +
+    "depuis après avant devant vers chez");
+
+  class LinguaFR extends LinguaRomanica {
+    eh_infinitivo(w) { return has(FR_IRREG, w) || /^[a-zàâäçéèêëîïôöûüùœ]+(er|ir|re|oir)$/.test(w); }
+    separar_reflexivo(w) { return [w, false]; }
+    verbo(frase, tempo, pessoa, plural, voz, fem) {
+      var m = /^(se |s')([\s\S]+)$/.exec(frase);
+      if (m && voz !== "passiva" && voz !== "estado") {
+        var resto = this.verbo(m[2], tempo, pessoa, plural, null, fem);
+        if (!resto) return null;
+        var i = indicePessoa(pessoa, plural);
+        if (tempo === "mqp") {
+          var p = this.conj(m[2].split(" ")[0], "part", 2);
+          if (p) resto = juntar(this.conj("être", "impf", i) + " " + this.flexionar_adj(p, fem ? "f" : "m", !!plural),
+                                m[2].split(" ").slice(1).join(" "));
+        }
+        if (tempo === "imp") {
+          var k = resto.indexOf(" ");
+          var partes = k >= 0 ? [resto.slice(0, k), resto.slice(k + 1)] : [resto];
+          return partes[0] + "-" + ["toi", "toi", "toi", "nous", "vous", "vous"][i] + (partes.length > 1 ? " " + partes[1] : "");
+        }
+        return LinguaFR.eliso(this.reflexivos[i], resto);
+      }
+      return super.verbo(frase, tempo, pessoa, plural, voz, fem);
+    }
+    static eliso(pron, resto) {
+      if (["me", "te", "se", "le", "la", "que"].indexOf(pron) >= 0 && /^[aeiouhâéèêîôûœ]/.test(resto))
+        return (pron === "que" ? "qu" : pron[0]) + "'" + resto;
+      return pron + " " + resto;
+    }
+    imperativo3(frase, plural, voz) {
+      var s = this.verbo(frase, "subj", 3, plural, voz);
+      return s ? LinguaFR.eliso("que", s) : null;
+    }
+    _base(inf) {
+      if (has(FR_IRREG, inf)) return [FR_IRREG[inf], "", inf];
+      for (var k = 0; k < FR_COMPOSTOS.length; k++) {
+        var base = FR_COMPOSTOS[k][0], pres = FR_COMPOSTOS[k][1];
+        if (inf.endsWith(base) && pres.indexOf(inf.slice(0, inf.length - base.length)) >= 0)
+          return [has(FR_IRREG, base) ? FR_IRREG[base] : {}, inf.slice(0, inf.length - base.length), base];
+      }
+      return [{}, "", inf];
+    }
+    _grupo(inf) {
+      if (inf.endsWith("er")) return 1;
+      if (inf.endsWith("ir") && !inf.endsWith("oir") && !FR_TROIS_IR.has(inf) &&
+          !fimEm(inf, ["venir", "tenir", "courir", "mourir", "ouvrir", "offrir", "couvrir", "partir", "sortir",
+                       "dormir", "sentir", "servir", "mentir", "fuir", "quérir"])) return 2;
+      return 3;
+    }
+    _presente(inf) {
+      var g = this._grupo(inf), r;
+      if (g === 1) {
+        r = inf.slice(0, -2);
+        var forte = r;
+        var mE = /e([^aeiouyéèê])$/.exec(r), mÉ = /é([^aeiouyéèê]+)$/.exec(r);
+        if (FR_DOBRA.has(inf)) forte = r + ultimo(r);
+        else if ((mE && !fimEm(r, ["ev", "nn"])) || (mE && r.endsWith("ev"))) forte = r.slice(0, mE.index) + "è" + mE[1];
+        else if (mÉ) forte = r.slice(0, mÉ.index) + "è" + mÉ[1];
+        if (fimEm(r, ["oy", "uy"])) forte = r.slice(0, -1) + "i";
+        var nous = !r.endsWith("c") ? r + (r.endsWith("g") ? "e" : "") : r.slice(0, -1) + "ç";
+        return [forte + "e", forte + "es", forte + "e", nous + "ons", r + "ez", forte + "ent"];
+      }
+      if (g === 2) { r = inf.slice(0, -2); return [r + "is", r + "is", r + "it", r + "issons", r + "issez", r + "issent"]; }
+      if (fimEm(inf, ["vrir", "frir", "llir"])) { r = inf.slice(0, -2); return [r + "e", r + "es", r + "e", r + "ons", r + "ez", r + "ent"]; }
+      if (inf.endsWith("ir")) {
+        r = inf.slice(0, -2); var curto = r.slice(0, -1);
+        return [curto + "s", curto + "s", curto + "t", r + "ons", r + "ez", r + "ent"];
+      }
+      if (fimEm(inf, ["aindre", "eindre", "oindre"])) {
+        r = inf.slice(0, -4); return [r + "s", r + "s", r + "t", r + "gnons", r + "gnez", r + "gnent"];
+      }
+      if (inf.endsWith("uire")) { r = inf.slice(0, -2); return [r + "s", r + "s", r + "t", r + "sons", r + "sez", r + "sent"]; }
+      if (inf.endsWith("re")) {
+        r = inf.slice(0, -2);
+        var c = r.endsWith("tt") ? r.slice(0, -1) : r;
+        var t3 = fimEm(c, ["d", "t"]) ? c : c + "t";
+        return [c + "s", c + "s", t3, r + "ons", r + "ez", r + "ent"];
+      }
+      return null;
+    }
+    conj(inf, tempo, i) {
+      if (!this.eh_infinitivo(inf)) return null;
+      if (tempo === "inf") return inf;
+      var b = this._base(inf), tab = b[0], pre = b[1], base = b[2], r, g, k;
+      var pres = has(tab, "pres") ? tab6(tab.pres).map(function (x) { return pre + x; }) : this._presente(base);
+      if (pres && pre && !has(tab, "pres")) pres = pres.map(function (x) { return pre + x; });
+      if (pres === null) return null;
+      var nous = pres[3].endsWith("ons") ? pres[3].slice(0, -3) : pres[3];
+      if (tempo === "pres") return pres[i];
+      if (tempo === "impf") { r = has(tab, "impf") ? pre + tab.impf : nous; return r + ["ais", "ais", "ait", "ions", "iez", "aient"][i]; }
+      if (tempo === "part") {
+        if (has(tab, "part")) return pre + tab.part;
+        g = this._grupo(base);
+        if (g === 1) return inf.slice(0, -2) + "é";
+        if (g === 2 || fimEm(base, ["tir", "mir", "vir", "llir"])) return inf.slice(0, -2) + "i";
+        if (fimEm(base, ["vrir", "frir"])) return inf.slice(0, -3) + "ert";
+        if (fimEm(base, ["aindre", "eindre", "oindre"])) return inf.slice(0, -3) + "t";
+        if (base.endsWith("uire")) return inf.slice(0, -2) + "t";
+        return inf.slice(0, -2) + "u";
+      }
+      if (tempo === "ger") return has(tab, "ger") ? pre + tab.ger : nous + "ant";
+      if (tempo === "fut" || tempo === "cond") {
+        if (has(tab, "fut")) r = pre + tab.fut;
+        else if (inf.endsWith("re")) r = inf.slice(0, -1);
+        else if (this._grupo(inf) === 1 && pres[0].endsWith("e") && pres[0].slice(0, -1) !== inf.slice(0, -2)) r = pres[0] + "r";
+        else r = inf;
+        return r + (tempo === "fut" ? ["ai", "as", "a", "ons", "ez", "ont"] : ["ais", "ais", "ait", "ions", "iez", "aient"])[i];
+      }
+      if (tempo === "subj") {
+        if (has(tab, "subj")) return !pre ? tab6(tab.subj)[i] : pre + tab6(tab.subj)[i];
+        var r3 = pres[5].endsWith("ent") ? pres[5].slice(0, -3) : pres[5];
+        if (i === 3 || i === 4) return nous + ["ions", "iez"][i - 3];
+        return r3 + ["e", "es", "e", "", "", "ent"][i];
+      }
+      if (tempo === "imp") {
+        if (has(tab, "imp")) return pre + tab6(tab.imp)[i >= 3 ? 1 : 0];
+        if (i >= 3) return pres[4];
+        var f = pres[1];
+        if (f.endsWith("es")) return f.slice(0, -1);
+        return f;
+      }
+      if (tempo === "perf" || tempo === "aor") {
+        var tipo;
+        if (has(tab, "ps")) { r = pre + tab.ps[0]; tipo = tab.ps[1]; }
+        else {
+          g = this._grupo(base);
+          if (g === 1) { r = inf.slice(0, -2); tipo = "a"; }
+          else if (g === 2 || base.endsWith("ir")) { r = inf.slice(0, -2); tipo = "i"; }
+          else if (base.endsWith("uire")) { r = inf.slice(0, -2) + "s"; tipo = "i"; }
+          else if (fimEm(base, ["aindre", "eindre", "oindre"])) { r = inf.slice(0, -4) + "gn"; tipo = "i"; }
+          else if (base.endsWith("re")) { r = inf.slice(0, -2); tipo = "i"; }
+          else { r = inf.slice(0, -3); tipo = "u"; }
+        }
+        var fins = { a: ["ai", "as", "a", "âmes", "âtes", "èrent"], i: ["is", "is", "it", "îmes", "îtes", "irent"],
+                     u: ["us", "us", "ut", "ûmes", "ûtes", "urent"], "in": ["ins", "ins", "int", "înmes", "întes", "inrent"] }[tipo];
+        var fi = fins[i];
+        if (tipo === "a") {
+          if (r.endsWith("g") && "aâ".indexOf(fi[0]) >= 0) r += "e";
+          else if (r.endsWith("c") && "aâ".indexOf(fi[0]) >= 0) r = r.slice(0, -1) + "ç";
+        }
+        return r + fi;
+      }
+      if (tempo === "mqp") {
+        var p = this.conj(inf, "part", 2);
+        if (!p) return null;
+        if (FR_ETRE.has(base) || FR_ETRE.has(inf)) return this.conj("être", "impf", i) + " " + this.flexionar_adj(p, "m", i >= 3);
+        return this.conj("avoir", "impf", i) + " " + p;
+      }
+      return null;
+    }
+    genero(nome) {
+      var p = nome.toLowerCase();
+      if (this._FEM.has(p)) return "f";
+      if (this._MASC.has(p)) return "m";
+      if (fimEm(p, ["tion", "sion", "té", "ance", "ence", "ure", "ade", "ée", "ette", "esse", "ie", "ise",
+                    "elle", "ière", "ude", "ine", "euse", "rice", "eille", "aille", "ouille", "aison"])) return "f";
+      if (fimEm(p, ["ment", "age", "isme", "eau", "oir", "ier", "on", "et", "at", "in", "ail", "eil"])) return "m";
+      return p.endsWith("e") ? "f" : "m";
+    }
+    comum(nome) {
+      var p = nome.toLowerCase();
+      return !this._MASC.has(p) && fimEm(p, ["iste", "ite", "ote", "ate", "ète", "arque", "cide", "ien", "ois", "ais", "ant", "ent"]);
+    }
+    so_plural(nome) { return ["ténèbres", "noces", "entrailles", "funérailles", "prémices", "mœurs"].indexOf(nome.toLowerCase()) >= 0; }
+    plural_palavra(w) {
+      var low = w.toLowerCase();
+      var irreg = { "mon": "mes", "ma": "mes", "ton": "tes", "ta": "tes", "son": "ses", "sa": "ses", "notre": "nos",
+        "votre": "vos", "œil": "yeux", "ciel": "cieux", "travail": "travaux", "bijou": "bijoux", "genou": "genoux",
+        "caillou": "cailloux", "chou": "choux", "pou": "poux", "hibou": "hiboux", "bal": "bals",
+        "festival": "festivals", "aïeul": "aïeux", "bleu": "bleus", "pneu": "pneus" };
+      if (has(irreg, low)) return w === low ? irreg[low] : capitalizar(irreg[low]);
+      if (!w || !ehLetra(ultimo(w)) || fimEm(low, ["s", "x", "z"])) return w;
+      if (fimEm(low, ["eau", "au", "eu"])) return w + "x";
+      if (low.endsWith("al")) return w.slice(0, -2) + "aux";
+      return w + "s";
+    }
+    plural(frase) { return this._flex_frase(frase, null, true, false); }
+    fem_adj(w) {
+      var low = w.toLowerCase();
+      var esp = { "mon": "ma", "ton": "ta", "son": "sa", "bon": "bonne", "beau": "belle", "nouveau": "nouvelle",
+        "vieux": "vieille", "blanc": "blanche", "doux": "douce", "faux": "fausse", "long": "longue", "frais": "fraîche",
+        "sec": "sèche", "grec": "grecque", "public": "publique", "gentil": "gentille", "fou": "folle", "mou": "molle",
+        "favori": "favorite", "malin": "maligne", "bénin": "bénigne", "roux": "rousse", "gros": "grosse",
+        "bas": "basse", "gras": "grasse", "las": "lasse", "épais": "épaisse", "tiers": "tierce" };
+      if (has(esp, low)) return esp[low];
+      if (low.endsWith("e")) return w;
+      var pares = [["eux", "euse"], ["eur", "euse"], ["teur", "trice"], ["if", "ive"], ["er", "ère"],
+                   ["el", "elle"], ["eil", "eille"], ["en", "enne"], ["on", "onne"], ["et", "ette"], ["ul", "ulle"]];
+      for (var k = 0; k < pares.length; k++) {
+        var a = pares[k][0], b = pares[k][1];
+        if (low.endsWith(a)) {
+          if (a === "eur" && fimEm(low, ["érieur", "eur"]) && ["meilleur", "supérieur", "inférieur", "extérieur",
+              "intérieur", "majeur", "mineur", "antérieur", "postérieur"].indexOf(low) >= 0) return w + "e";
+          if (a === "eur" && low.endsWith("teur")) continue;
+          return w.slice(0, w.length - a.length) + b;
+        }
+      }
+      return w + "e";
+    }
+    _flex_frase(frase, genero, plural, adjetivo) {
+      var palavras = frase.split(" ");
+      for (var k = 0; k < palavras.length; k++) {
+        var w = palavras[k];
+        if ((k > 0 && FR_PREP.has(w.toLowerCase())) || !w || !ehLetra(w[0]) || w.indexOf("'") >= 0) break;
+        if (["ne", "pas", "très", "plus", "moins", "bien", "mal", "si", "déjà", "non"].indexOf(w.toLowerCase()) >= 0) continue;
+        if (adjetivo && genero === "f") w = this.fem_adj(w);
+        if (plural) w = this.plural_palavra(w);
+        palavras[k] = w;
+      }
+      return palavras.join(" ");
+    }
+    flexionar_adj(frase, genero, plural) { return this._flex_frase(frase, genero, plural, true); }
+  }
+  Object.assign(LinguaFR.prototype, {
+    codigo: "fr", atonos_acus: new Set(["le", "la", "les"]), art_com_possessivo: false, SER: "être", ESTAR: null,
+    TENDO: "ayant", QUE_SUBJ: "que", QUE_REL: "qui", negacoes: ["ne", "n'", "pas"], artigos: ["le", "la", "les", "les"],
+    artigo_inicial: /^(?:(le|la|les) |l')/, reflexivos: ["me", "te", "se", "nous", "vous", "se"], em_entrar: "dans",
+    adverbiais: { "τέλος": "enfin", "ἀρχήν": "au début" },
+    fixas: { "ταῦτα": "ces choses", "τοῦτο": "cela", "ἐκεῖνα": "ces choses-là", "ἐκεῖνο": "cela",
+             "τάδε": "ces choses", "τόδε": "ceci" },
+    uns_outros: { uns: ["l'un", "l'une", "les uns", "les unes"], outros: ["l'autre", "l'autre", "les autres", "les autres"],
+                  ele: ["il", "elle", "ils", "elles"] },
+    artigo_subst: { "le": "celui", "la": "celle", "les": "ceux" },
+    atonos: { "me": "me", "moi": "me", "à moi": "me", "te": "te", "toi": "te", "à toi": "te", "nous": "nous",
+              "à nous": "nous", "vous": "vous", "à vous": "vous", "à lui": "lui", "à elle": "lui",
+              "à eux": "leur", "à elles": "leur", "lui": "le", "elle": "la", "eux": "les", "elles": "les" },
+    _FEM: conjunto("main fin mer loi foi nuit mort paix voix fois chair clef clé faim soif dent forêt part " +
+      "gent mère sœur femme fille nation raison prison vision région religion saison passion opinion lumière " +
+      "terre vie mort cité ville âme parole voix croix image cour tour fleur peur sueur couleur douleur chaleur " +
+      "valeur odeur erreur humeur largeur hauteur longueur profondeur nef mer source"),
+    _MASC: conjunto("musée lycée trophée athée pygmée scarabée problème poème système prophète planète comète " +
+      "climat thème drame programme dilemme emblème schéma fantôme prisme symptôme théorème axiome dogme " +
+      "stigmate patriarche monarque pape poète athlète pirate tétrarque despote idiot hypocrite cœur pain " +
+      "soleil père frère homme peuple temple monde siècle verbe nombre ange signe sacrifice silence génie " +
+      "rivage navire marin soldat roi dieu")
+  });
+  (function () {
+    var L = new LinguaFR(), s = new Set();
+    ("bon mauvais grand petit nouveau vieux tout beau autre même premier dernier saint seul certain tel " +
+     "chaque ambo plusieurs mon ton son notre votre ce cet tant quelque aucun second troisième pur long " +
+     "bref ancien pauvre jeune gros haut").split(" ").forEach(function (a) {
+      [a, L.plural_palavra(a), L.fem_adj(a), L.plural_palavra(L.fem_adj(a))].forEach(function (w) { s.add(w); });
+    });
+    LinguaFR.prototype.antepostos = s;
+  })();
+
+  // --- inglês -----------------------------------------------------------------------
+  var EN_IRREG = {};
+  ("arise arose arisen|awake awoke awoken|be was been|bear bore borne|beat beat beaten|become became become|" +
+   "begin began begun|bend bent bent|bind bound bound|bite bit bitten|bleed bled bled|blow blew blown|break broke broken|" +
+   "breed bred bred|bring brought brought|build built built|burn burnt burnt|burst burst burst|buy bought bought|" +
+   "cast cast cast|catch caught caught|choose chose chosen|cling clung clung|come came come|cost cost cost|" +
+   "creep crept crept|cut cut cut|deal dealt dealt|dig dug dug|do did done|draw drew drawn|dream dreamt dreamt|" +
+   "drink drank drunk|drive drove driven|dwell dwelt dwelt|eat ate eaten|fall fell fallen|feed fed fed|feel felt felt|" +
+   "fight fought fought|find found found|flee fled fled|fling flung flung|fly flew flown|forbid forbade forbidden|" +
+   "forget forgot forgotten|forgive forgave forgiven|forsake forsook forsaken|freeze froze frozen|get got got|" +
+   "give gave given|go went gone|grind ground ground|grow grew grown|hang hung hung|have had had|hear heard heard|" +
+   "hide hid hidden|hit hit hit|hold held held|hurt hurt hurt|keep kept kept|kneel knelt knelt|know knew known|" +
+   "lay laid laid|lead led led|lean leant leant|leap leapt leapt|learn learnt learnt|leave left left|lend lent lent|" +
+   "let let let|lie lay lain|light lit lit|lose lost lost|make made made|mean meant meant|meet met met|pay paid paid|" +
+   "put put put|quit quit quit|read read read|rend rent rent|rid rid rid|ride rode ridden|ring rang rung|rise rose risen|" +
+   "run ran run|say said said|see saw seen|seek sought sought|sell sold sold|send sent sent|set set set|sew sewed sewn|" +
+   "shake shook shaken|shed shed shed|shine shone shone|shoot shot shot|show showed shown|shrink shrank shrunk|" +
+   "shut shut shut|sing sang sung|sink sank sunk|sit sat sat|slay slew slain|sleep slept slept|slide slid slid|" +
+   "sling slung slung|smite smote smitten|sow sowed sown|speak spoke spoken|speed sped sped|spend spent spent|" +
+   "spill spilt spilt|spin spun spun|spit spat spat|split split split|spread spread spread|spring sprang sprung|" +
+   "stand stood stood|steal stole stolen|stick stuck stuck|sting stung stung|stink stank stunk|stride strode stridden|" +
+   "strike struck struck|string strung strung|strive strove striven|swear swore sworn|sweep swept swept|" +
+   "swell swelled swollen|swim swam swum|swing swung swung|take took taken|teach taught taught|tear tore torn|" +
+   "tell told told|think thought thought|throw threw thrown|thrust thrust thrust|tread trod trodden|" +
+   "understand understood understood|wake woke woken|wear wore worn|weave wove woven|weep wept wept|win won won|" +
+   "wind wound wound|withdraw withdrew withdrawn|wring wrung wrung|write wrote written|overcome overcame overcome|" +
+   "undergo underwent undergone|undertake undertook undertaken|withstand withstood withstood|foretell foretold foretold|" +
+   "foresee foresaw foreseen|mislead misled misled|outrun outran outrun|overtake overtook overtaken|" +
+   "overthrow overthrew overthrown|uphold upheld upheld|behold beheld beheld|beget begot begotten|bid bade bidden|" +
+   "cleave cleft cleft|abide abode abode|befall befell befallen|beseech besought besought|forgo forwent forgone|" +
+   "partake partook partaken|seethe seethed seethed|smell smelt smelt|spoil spoilt spoilt|wet wet wet|lend lent lent|" +
+   "upset upset upset|bet bet bet|broadcast broadcast broadcast|forecast forecast forecast|shear sheared shorn|" +
+   "stave stove stove|hew hewed hewn|mow mowed mown|prove proved proven|swell swelled swollen").split("|").forEach(function (l) {
+    var p = l.split(" "); EN_IRREG[p[0]] = [p[1], p[2]];
+  });
+  var EN_DOBRA = conjunto("begin forget admit commit permit prefer refer occur regret submit transfer upset control " +
+    "compel expel propel repel rebel excel patrol");
+  var EN_PREP = conjunto("of in to for with on at by from into upon about against among through over under");
+  function enDobra(b) {
+    if (EN_DOBRA.has(b)) return true;
+    return /^[^aeiou]*[aeiou][bdgklmnprt]$/.test(b) && !fimEm(b, ["w", "x", "y"]);
+  }
+  class LinguaEN extends Lingua {
+    dividir(frase) {
+      var f = frase.startsWith("to ") ? frase.slice(3) : frase;
+      var palavras = f.split(" ");
+      if (!palavras.length || !/^[a-z]+$/.test(palavras[0] || "-")) return null;
+      return ["", palavras[0], palavras.slice(1).join(" ")];
+    }
+    static passado(b) {
+      if (has(EN_IRREG, b)) return EN_IRREG[b][0];
+      if (b.endsWith("e")) return b + "d";
+      if (/[^aeiou]y$/.test(b)) return b.slice(0, -1) + "ied";
+      if (enDobra(b)) return b + ultimo(b) + "ed";
+      return b + "ed";
+    }
+    static participio(b) { return has(EN_IRREG, b) ? EN_IRREG[b][1] : LinguaEN.passado(b); }
+    static ing(b) {
+      if (b === "be") return "being";
+      if (b.endsWith("ie")) return b.slice(0, -2) + "ying";
+      if (b.endsWith("e") && !fimEm(b, ["ee", "ye", "oe"]) && b.length > 2) return b.slice(0, -1) + "ing";
+      if (enDobra(b)) return b + ultimo(b) + "ing";
+      return b + "ing";
+    }
+    static terceira(b) {
+      var esp = { "be": "is", "have": "has", "do": "does", "go": "goes" };
+      if (has(esp, b)) return esp[b];
+      if (fimEm(b, ["s", "x", "z", "ch", "sh", "o"])) return b + "es";
+      if (/[^aeiou]y$/.test(b)) return b.slice(0, -1) + "ies";
+      return b + "s";
+    }
+    _forma(b, tempo, i, voz) {
+      var sgSer = ["am", "are", "is", "are", "are", "are"], foi = ["was", "were", "was", "were", "were", "were"];
+      var tab;
+      if (voz === "passiva" || voz === "estado") {
+        var pp = LinguaEN.participio(b);
+        if (voz === "estado") return (tempo === "mqp" ? foi[i] : sgSer[i]) + " " + pp;
+        tab = { pres: sgSer[i], impf: foi[i], aor: foi[i], perf: foi[i], mqp: "had been", fut: "will be",
+                subj: "may be", fsubj: sgSer[i], cond: "would be", imp: "be", inf: "to be", ger: "being" };
+        return (has(tab, tempo) ? tab[tempo] : sgSer[i]) + " " + pp;
+      }
+      if (b === "be") {
+        tab = { pres: sgSer[i], impf: foi[i], aor: foi[i], perf: foi[i], mqp: "had been", fut: "will be",
+                subj: "may be", fsubj: sgSer[i], cond: "would be", imp: "be", inf: "to be", ger: "being", part: "been" };
+        return has(tab, tempo) ? tab[tempo] : null;
+      }
+      if (tempo === "pres" || tempo === "fsubj") return i === 2 ? LinguaEN.terceira(b) : b;
+      if (tempo === "impf") return b === "have" ? "had" : foi[i] + " " + LinguaEN.ing(b);
+      if (tempo === "aor" || tempo === "perf") return LinguaEN.passado(b);
+      if (tempo === "mqp") return "had " + LinguaEN.participio(b);
+      if (tempo === "fut") return "will " + b;
+      if (tempo === "subj") return "may " + b;
+      if (tempo === "cond") return "would " + b;
+      if (tempo === "imp") return b;
+      if (tempo === "inf") return "to " + b;
+      if (tempo === "ger") return LinguaEN.ing(b);
+      if (tempo === "part") return LinguaEN.participio(b);
+      return null;
+    }
+    verbo(frase, tempo, pessoa, plural, voz) {
+      if (!frase.startsWith("to ")) return null;
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      var f = this._forma(partes[1], tempo, indicePessoa(pessoa, plural), voz || null);
+      return f ? juntar(f, partes[2]) : null;
+    }
+    gerundio(frase, voz) { return this.verbo(frase, "ger", 3, false, voz); }
+    tendo(frase) { var p = this.verbo(frase, "part", 3, false); return p ? "having " + p : null; }
+    part_passivo(frase) { return this.verbo(frase, "part", 3, false); }
+    imperativo3(frase, plural, voz) {
+      var s = this.verbo(frase, "imp", 2, plural, voz);
+      return s ? (plural ? "let them " : "let it ") + s : null;
+    }
+    substantivado(frase, tempo, plural, fem, voz) {
+      var m = { aor: "aor", perf: "perf", impf: "impf", fut: "fut", mqp: "mqp" };
+      var s = this.verbo(frase, has(m, tempo) ? m[tempo] : "pres", 3, plural, voz === "passiva" ? "passiva" : null);
+      return s ? (plural ? "ones who " : "one who ") + s : null;
+    }
+    plural_palavra(w) {
+      var low = w.toLowerCase();
+      if (has(this._IRREG_PL, low)) { var pl = this._IRREG_PL[low]; return w === low ? pl : capitalizar(pl); }
+      if (!w || !ehLetra(ultimo(w)) || low.endsWith("ness")) return w;
+      if (fimEm(low, ["s", "x", "z", "ch", "sh"])) return w + "es";
+      if (/[^aeiou]y$/.test(low)) return w.slice(0, -1) + "ies";
+      return w + "s";
+    }
+    plural(frase) {
+      var palavras = frase.split(" "), fim = palavras.length;
+      for (var k = 0; k < palavras.length; k++) if (k > 0 && EN_PREP.has(palavras[k].toLowerCase())) { fim = k; break; }
+      if (fim === 0 || ["a", "an", "the", "to"].indexOf(palavras[0].toLowerCase()) >= 0) return frase;
+      palavras[fim - 1] = this.plural_palavra(palavras[fim - 1]);
+      return palavras.join(" ");
+    }
+  }
+  Object.assign(LinguaEN.prototype, {
+    codigo: "en", negacoes: ["not"], artigos: ["the", "the", "the", "the"], artigo_inicial: /^(the|a|an) /,
+    art_com_possessivo: false, em_entrar: "into", adverbiais: { "τέλος": "finally", "ἀρχήν": "at first" },
+    fixas: { "ταῦτα": "these things", "τοῦτο": "this", "ἐκεῖνα": "those things", "ἐκεῖνο": "that",
+             "τάδε": "these things", "τόδε": "this" },
+    uns_outros: { uns: ["one", "one", "some", "some"], outros: ["the other", "the other", "others", "others"],
+                  ele: ["he", "she", "they", "they"] },
+    _IRREG_PL: { "man": "men", "woman": "women", "child": "children", "foot": "feet", "tooth": "teeth",
+      "mouse": "mice", "goose": "geese", "ox": "oxen", "person": "people", "sheep": "sheep",
+      "fish": "fish", "deer": "deer", "swine": "swine", "louse": "lice", "die": "dice",
+      "brother": "brothers", "life": "lives", "wife": "wives", "knife": "knives", "leaf": "leaves",
+      "wolf": "wolves", "half": "halves", "self": "selves", "thief": "thieves", "loaf": "loaves",
+      "calf": "calves", "shelf": "shelves", "sheaf": "sheaves", "staff": "staves", "hero": "heroes",
+      "potato": "potatoes", "tomato": "tomatoes", "echo": "echoes" }
+  });
+
+
+  // --- alemão -----------------------------------------------------------------------
+  var DE_FORTES = PYM._DE_FORTES, DE_PRES3 = PYM._DE_PRES3, DE_SEIN_PRES = PYM._DE_SEIN_PRES,
+      DE_SEP = PYM._DE_SEP, DE_INSEP = PYM._DE_INSEP, DE_SEIN_AUX = PYM._DE_SEIN_AUX;
+  function deInicioOk(w) {
+    if ("aeiouäöü".indexOf(w[0]) >= 0) return true;
+    return /^(sch[lmnrw]?|pf[lr]?|spr|str|[bdfgkpt][lr]|kn|qu|sp|st|zw|tr|[bcdfghjklmnpqrstvwxyzß][aeiouäöüy])/.test(w);
+  }
+  var DE_E = /([td]|[^aeiouälmnrh][mn])$/;
+  function ehMaiuscula(c) { return !!c && /\p{Lu}/u.test(c); }
+  class LinguaDE extends Lingua {
+    static separar(inf) {
+      for (var k = 0; k < DE_SEP.length; k++) {
+        var p = DE_SEP[k];
+        if (inf.startsWith(p) && inf.length > p.length + 3 && inf.slice(p.length) !== "en") {
+          var resto = inf.slice(p.length);
+          if (/^[a-zäöüß]+(en|ern|eln|n)$/.test(resto) && deInicioOk(resto) &&
+              (has(DE_FORTES, resto) || !iniEm(resto, DE_INSEP) || resto.length > 5)) return [p, resto];
+        }
+      }
+      return ["", inf];
+    }
+    static _forte(b) {
+      if (has(DE_FORTES, b)) return [DE_FORTES[b], ""];
+      for (var k = 1; k < b.length - 3; k++)
+        if (has(DE_FORTES, b.slice(k)) && DE_INSEP.indexOf(b.slice(0, k)) >= 0) return [DE_FORTES[b.slice(k)], b.slice(0, k)];
+      return [null, ""];
+    }
+    eh_infinitivo(w) { return /^[a-zäöüß]+(en|ern|eln)$/.test(w) || w === "sein" || w === "tun"; }
+    _raiz(b) {
+      if (b === "sein" || b === "tun") return b === "tun" ? b.slice(0, -1) : "sei";
+      return b.endsWith("en") ? b.slice(0, -2) : b.slice(0, -1);
+    }
+    _pres(b, i) {
+      if (b === "sein") return DE_SEIN_PRES[i];
+      if (b === "haben") return ["habe", "hast", "hat", "haben", "habt", "haben"][i];
+      if (b === "werden") return ["werde", "wirst", "wird", "werden", "werdet", "werden"][i];
+      if (b === "wissen") return ["weiß", "weißt", "weiß", "wissen", "wisst", "wissen"][i];
+      if (["können", "dürfen", "mögen", "müssen", "sollen", "wollen"].indexOf(b) >= 0 && (i === 0 || i === 2)) return DE_PRES3[b];
+      var r = this._raiz(b);
+      if (b === "tun") return ["tue", "tust", "tut", "tun", "tut", "tun"][i];
+      var e = DE_E.test(r) ? "e" : "";
+      if (i === 2 && has(DE_PRES3, b)) return DE_PRES3[b];
+      if (i === 1 && has(DE_PRES3, b)) {
+        var t3 = DE_PRES3[b];
+        return t3.endsWith("t") && !t3.endsWith("st") ? t3.slice(0, -1) + "st" : t3 + "t";
+      }
+      var fins = ["e", e + "st", e + "t", "en", e + "t", "en"];
+      if (fimEm(b, ["ern", "eln"])) { fins = ["e", "st", "t", "n", "t", "n"]; r = b.slice(0, -1); }
+      if (fimEm(r, ["s", "ß", "z", "x"]) && i === 1) return r + "t";
+      return r + fins[i];
+    }
+    _praet(b, i) {
+      var f = LinguaDE._forte(b), forte = f[0], pre = f[1];
+      if (forte) {
+        var p = forte[0];
+        if (p.endsWith("e")) return pre + p + ["", "st", "", "n", "t", "n"][i];
+        var fins = ["", "st", "", "en", "t", "en"];
+        if (fimEm(p, ["s", "ß"]) && i === 1) return pre + p + "est";
+        if (fimEm(p, ["d", "t"]) && i === 4) return pre + p + "et";
+        return pre + p + fins[i];
+      }
+      var r = this._raiz(b);
+      if (fimEm(b, ["ern", "eln"])) r = b.slice(0, -1);
+      var e = DE_E.test(r) ? "e" : "";
+      return r + e + ["te", "test", "te", "ten", "tet", "ten"][i];
+    }
+    _part2(b) {
+      var f = LinguaDE._forte(b), forte = f[0], pre = f[1];
+      if (forte) {
+        var pp = forte[1];
+        if (pre) return pre + (pp.startsWith("ge") ? pp.slice(2) : pp);
+        return pp;
+      }
+      var r = this._raiz(b);
+      if (fimEm(b, ["ern", "eln"])) r = b.slice(0, -1);
+      var e = DE_E.test(r) ? "e" : "";
+      if (b.endsWith("ieren") || iniEm(b, DE_INSEP)) return r + e + "t";
+      return "ge" + r + e + "t";
+    }
+    _forma(inf, tempo, i, voz) {
+      var s = LinguaDE.separar(inf), sep = s[0], b = s[1], self = this;
+      function finito(f) { return f + (sep ? " " + sep : ""); }
+      function part2() { return sep + self._part2(b); }
+      if (voz === "passiva" || voz === "estado") {
+        var pp = part2();
+        if (voz === "estado") return (tempo === "mqp" ? this._praet("sein", i) : DE_SEIN_PRES[i]) + " " + pp;
+        var aux = null;
+        if (tempo === "pres" || tempo === "fsubj" || tempo === "fut") aux = this._pres("werden", i);
+        else if (tempo === "impf" || tempo === "aor" || tempo === "perf") aux = this._praet("werden", i);
+        else if (tempo === "mqp") aux = this._praet("sein", i) + " " + pp + " worden";
+        else if (tempo === "subj") aux = "möge";
+        else if (tempo === "cond") aux = "würde";
+        else if (tempo === "imp") aux = "werde";
+        else if (tempo === "inf") aux = "werden";
+        else if (tempo === "ger") aux = "werdend";
+        if (tempo === "mqp") return aux;
+        if (tempo === "fut" || tempo === "subj" || tempo === "cond") return aux + " " + pp + " werden";
+        return aux ? aux + " " + pp : null;
+      }
+      if (tempo === "pres" || tempo === "fsubj") return finito(this._pres(b, i));
+      if (tempo === "impf" || tempo === "aor" || tempo === "perf") return finito(this._praet(b, i));
+      if (tempo === "mqp") {
+        var x = DE_SEIN_AUX.has(b) || DE_SEIN_AUX.has(inf) ? "sein" : "haben";
+        return this._praet(x, i) + " " + part2();
+      }
+      if (tempo === "fut") return this._pres("werden", i) + " " + inf;
+      if (tempo === "subj") return ["möge", "mögest", "möge", "mögen", "möget", "mögen"][i] + " " + inf;
+      if (tempo === "cond") return ["würde", "würdest", "würde", "würden", "würdet", "würden"][i] + " " + inf;
+      if (tempo === "imp") {
+        if (b === "sein") return finito(i >= 3 ? "seid" : "sei");
+        if (i >= 3) return finito(this._pres(b, 4));
+        var t3 = has(DE_PRES3, b) ? DE_PRES3[b] : "", r = this._raiz(b);
+        if (t3 && t3.indexOf("i") >= 0 && ["sein", "werden", "wissen"].indexOf(b) < 0) return finito(t3.slice(0, -1));
+        if (b.endsWith("eln")) return finito(b.slice(0, -3) + "le");
+        if (b.endsWith("ern")) return finito(b.slice(0, -1) + "e");
+        return finito(r + "e");
+      }
+      if (tempo === "inf") return inf;
+      if (tempo === "ger") return (inf !== "tun" ? inf : "tuen") + "d";
+      if (tempo === "part") return part2();
+      return null;
+    }
+    verbo(frase, tempo, pessoa, plural, voz) {
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      var w = partes[1];
+      if (!this.eh_infinitivo(w) || ehMaiuscula(w[0])) return null;
+      var f = this._forma(w, tempo, indicePessoa(pessoa, plural), voz || null);
+      return f ? juntar(partes[0], f) : null;
+    }
+    gerundio(frase) { return this.verbo(frase, "ger", 3, false); }
+    tendo(frase) { var p = this.verbo(frase, "part", 3, false); return p ? p + " habend" : null; }
+    part_passivo(frase) { return this.verbo(frase, "part", 3, false); }
+    imperativo3(frase, plural, voz) {
+      var s = voz !== "passiva" ? this.verbo(frase, "inf", 3, plural, voz) : null;
+      if (!s) return null;
+      return (plural ? "sie sollen " : "es soll ") + s;
+    }
+    substantivado(frase, tempo, plural, fem, voz) {
+      var m = { aor: "aor", perf: "perf", impf: "impf", fut: "fut", mqp: "mqp" };
+      var s = this.verbo(frase, has(m, tempo) ? m[tempo] : "pres", 3, plural, voz === "passiva" ? "passiva" : null);
+      if (!s) return null;
+      var rel = plural ? "die" : (fem ? "die" : "der");
+      var partes = s.split(" ");
+      if (partes.length > 1 && DE_SEP.indexOf(partes[partes.length - 1]) >= 0)
+        s = partes.slice(0, -2).concat([partes[partes.length - 1] + partes[partes.length - 2]]).join(" ");
+      return rel + " " + s;
+    }
+    plural(frase) { return frase; }
+  }
+  aplicarAtributos(LinguaDE, "LinguaDE");
+
+
+  // --- russo ------------------------------------------------------------------------
+  function pin(sub, s) { return s.indexOf(sub) >= 0; }  // como "x in 'abc'" do Python ("" está em tudo)
+  function rstripChars(s, cs) { while (s && cs.indexOf(ultimo(s)) >= 0) s = s.slice(0, -1); return s; }
+  var RU_VOG = PYM._RU_VOG, RU_SIB = PYM._RU_SIB, RU_PRES = PYM._RU_PRES, RU_CONJ2 = PYM._RU_CONJ2,
+      RU_PASSADO = PYM._RU_PASSADO, RU_PREF = PYM._RU_PREF, RU_IMPERF_BASE = PYM._RU_IMPERF_BASE,
+      RU_PERF_SIMPLES = PYM._RU_PERF_SIMPLES;
+  var RU_BUDU = ["буду", "будешь", "будет", "будем", "будете", "будут"];
+  function ruJa(f) { return f + (pin(ultimo(f), RU_VOG) ? "сь" : "ся"); }
+  class LinguaRU extends Lingua {
+    eh_infinitivo(w) { return /^[а-яё]+(ть|ти|чь)(ся|сь)?$/.test(w); }
+    static _base_tab(inf, tab) {
+      if (has(tab, inf)) return ["", inf];
+      for (var k = 1; k < inf.length - 2; k++) {
+        var fim = inf.slice(k);
+        if (has(tab, fim) && fim.length >= 3) {
+          var pre = inf.slice(0, k);
+          if (RU_PREF.indexOf(pre) >= 0 || RU_PREF.indexOf(rstripChars(pre, "ъо")) >= 0 ||
+              ["раз", "рас", "пере", "под", "вы", "от", "об", "вз"].indexOf(pre) >= 0) return [pre, fim];
+        }
+      }
+      return [null, null];
+    }
+    _pres(inf, i) {
+      if (has(RU_PRES, inf) && RU_PRES[inf]) return tab6(RU_PRES[inf])[i];
+      var refl = fimEm(inf, ["ся", "сь"]);
+      var b = refl ? inf.slice(0, -2) : inf;
+      var f = this._pres_nr(b, i);
+      if (f === null || f === undefined) return null;
+      return refl ? ruJa(f) : f;
+    }
+    _pres_nr(b, i) {
+      var r, pre;
+      if (b.endsWith("йти")) {
+        pre = b.slice(0, -3);
+        if (pre === "при") return "при" + ["ду", "дёшь", "дёт", "дём", "дёте", "дут"][i];
+        return pre + ["йду", "йдёшь", "йдёт", "йдём", "йдёте", "йдут"][i];
+      }
+      var bt = LinguaRU._base_tab(b, RU_PRES);
+      if (bt[1]) { var v = tab6(RU_PRES[bt[1]]); return v.length ? bt[0] + v[i] : null; }
+      if (fimEm(b, ["овать", "евать"]) && !b.endsWith("девать")) {
+        r = b.slice(0, -5);
+        return r + (b.endsWith("евать") ? "ю" : "у") + ["ю", "ешь", "ет", "ем", "ете", "ют"][i];
+      }
+      if (b.endsWith("авать")) { r = b.slice(0, -4); return r + ["ю", "ёшь", "ёт", "ём", "ёте", "ют"][i]; }
+      if (b.endsWith("нуть")) { r = b.slice(0, -3); return r + ["у", "ешь", "ет", "ем", "ете", "ут"][i]; }
+      if (RU_CONJ2.has(b) || (b.endsWith("ить") && b.length > 4)) {
+        r = b.slice(0, -3);
+        var sib = pin(r.slice(-1), "жшчщ");
+        if (i === 0) return LinguaRU._mutar(r) + (sib || pin(ultimo(LinguaRU._mutar(r)), "жшчщ") ? "у" : "ю");
+        return r + ["", "ишь", "ит", "им", "ите", sib ? "ат" : "ят"][i];
+      }
+      if (fimEm(b, ["ать", "ять", "еть"]))
+        return b.slice(0, -2) + ["ю", "ешь", "ет", "ем", "ете", "ют"][i];
+      if (fimEm(b, ["ыть", "уть", "оть"])) return b.slice(0, -2) + ["ю", "ешь", "ет", "ем", "ете", "ют"][i];
+      return null;
+    }
+    static _mutar(r) {
+      var pares = [["ст", "щ"], ["д", "ж"], ["з", "ж"], ["с", "ш"], ["т", "ч"]];
+      for (var k = 0; k < pares.length; k++) if (r.endsWith(pares[k][0])) return r.slice(0, -pares[k][0].length) + pares[k][1];
+      if (pin(r.slice(-1), "бпвфм")) return r + "л";
+      return r;
+    }
+    _passado(inf, plural, genero) {
+      genero = genero || "m";
+      var refl = fimEm(inf, ["ся", "сь"]);
+      var b = refl ? inf.slice(0, -2) : inf;
+      var k = plural ? 3 : ({ m: 0, f: 1, n: 2 }[genero] || 0), f;
+      if (b.endsWith("йти")) {
+        var pre = b.slice(0, -3);
+        pre = pre.endsWith("и") && pre !== "при" ? pre.slice(0, -1) : pre;
+        f = pre !== "вы" ? pre + ["шёл", "шла", "шло", "шли"][k] : "вы" + ["шел", "шла", "шло", "шли"][k];
+        if (pre && !pin(ultimo(pre), RU_VOG) && pre !== "вы") f = pre + "о" + ["шёл", "шла", "шло", "шли"][k];
+      } else {
+        var bt = LinguaRU._base_tab(b, RU_PASSADO);
+        if (bt[1]) f = bt[0] + RU_PASSADO[bt[1]][k];
+        else if (b.endsWith("ть")) f = b.slice(0, -2) + ["л", "ла", "ло", "ли"][k];
+        else return null;
+      }
+      return refl ? f + (!pin(ultimo(f), RU_VOG) ? "ся" : "сь") : f;
+    }
+    _perfectivo(inf) {
+      var b = fimEm(inf, ["ся", "сь"]) ? inf.slice(0, -2) : inf;
+      if (RU_PERF_SIMPLES.has(b) || (b.endsWith("йти") && b !== "идти")) return true;
+      if (fimEm(b, RU_IMPERF_BASE)) return false;
+      if (!RU_PREF.some(function (p) { return b.startsWith(p) && b.length > p.length + 3; })) return false;
+      if (fimEm(b, ["ать", "ять"]))
+        return fimEm(b, ["казать", "писать", "вязать", "делать", "читать", "брать", "звать", "гнать",
+                         "слать", "ждать", "рвать", "стать", "дать", "лгать", "спать", "сосать",
+                         "резать", "искать", "плакать", "мазать", "сказать"]);
+      return true;
+    }
+    _part_curto(inf, genero, plural) {
+      genero = genero || "m";
+      var b = fimEm(inf, ["ся", "сь"]) ? inf.slice(0, -2) : inf, r;
+      if (fimEm(b, ["ать", "ять"])) r = b.slice(0, -2) + "н";
+      else if (fimEm(b, ["ить", "еть"])) r = LinguaRU._mutar(b.slice(0, -3)) + "ен";
+      else if (fimEm(b, ["ыть", "уть", "оть", "ереть"])) r = b.slice(0, -2) + "т";
+      else return null;
+      return r + (plural ? "ы" : ({ m: "", f: "а", n: "о" }[genero] || ""));
+    }
+    _imperativo(inf, plural) {
+      var f;
+      if (inf === "быть") f = "будь";
+      else if (inf.endsWith("авать")) f = inf.slice(0, -2) + "й";
+      else {
+        var p3 = this._pres(inf, 5);
+        if (!p3) return null;
+        var refl = fimEm(p3, ["ся", "сь"]);
+        p3 = refl ? p3.slice(0, -2) : p3;
+        var r = p3.slice(0, -2);
+        f = pin(r.slice(-1), RU_VOG) ? r + "й" : r + "и";
+        if (refl) return f + (plural ? "тесь" : (pin(ultimo(f), RU_VOG) ? "сь" : "ся"));
+      }
+      return f + (plural ? "те" : "");
+    }
+    _forma(inf, tempo, i, voz, genero) {
+      genero = genero || "m";
+      var plural = i >= 3, p;
+      if (voz === "passiva" && !this._perfectivo(inf) && !fimEm(inf, ["ся", "сь"]))
+        return this._forma(inf + "ся", tempo, i, null, genero);
+      if (voz === "passiva" || voz === "estado") {
+        p = this._part_curto(inf, voz === "estado" && !plural ? "n" : genero, plural);
+        if (!p) return null;
+        if (voz === "estado") return p;
+        if (tempo === "pres" || tempo === "fsubj") return p;
+        if (tempo === "fut") return (plural ? "будут " : "будет ") + p;
+        if (tempo === "cond" || tempo === "subj") return this._passado("быть", plural, genero) + " бы " + p;
+        return this._passado("быть", plural, genero) + " " + p;
+      }
+      if (tempo === "pres" || tempo === "fsubj") return inf !== "быть" ? this._pres(inf, i) : (!plural ? "есть" : "суть");
+      if (["impf", "aor", "perf", "mqp"].indexOf(tempo) >= 0) return this._passado(inf, plural, genero);
+      if (tempo === "fut") {
+        if (inf === "быть") return RU_BUDU[i];
+        if (this._perfectivo(inf)) return this._pres(inf, i);
+        return RU_BUDU[i] + " " + inf;
+      }
+      if (tempo === "subj") return this._passado(inf, plural, genero);
+      if (tempo === "cond") { p = this._passado(inf, plural, genero); return p ? p + " бы" : null; }
+      if (tempo === "imp") return this._imperativo(inf, plural);
+      if (tempo === "inf") return inf;
+      if (tempo === "ger") {
+        if (inf === "быть") return "будучи";
+        if (this._perfectivo(inf)) return this.tendo(inf);
+        var p3 = this._pres(inf, 5);
+        if (inf.endsWith("авать")) return inf.slice(0, -2) + "я";
+        if (!p3) return null;
+        var refl = fimEm(p3, ["ся", "сь"]);
+        var r = (refl ? p3.slice(0, -2) : p3).slice(0, -2);
+        var g = r + (pin(r.slice(-1), "жшчщ") ? "а" : "я");
+        return refl ? g + "сь" : g;
+      }
+      return null;
+    }
+    verbo(frase, tempo, pessoa, plural, voz, fem) {
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      if (!this.eh_infinitivo(partes[1])) return null;
+      var f = this._forma(partes[1], tempo, indicePessoa(pessoa, plural), voz || null, fem ? "f" : "m");
+      return f ? juntar(partes[0], f, partes[2]) : null;
+    }
+    gerundio(frase) { return this.verbo(frase, "ger", 3, false); }
+    tendo(frase) {
+      var partes = this.dividir(frase);
+      if (!partes || !this.eh_infinitivo(partes[1])) return null;
+      var w = partes[1], g;
+      if (w === "прийти") g = "придя";
+      else if (w.endsWith("йти")) g = w.slice(0, -2) + "дя";
+      else if (fimEm(w, ["ться", "тись"])) g = w.slice(0, -4) + "вшись";
+      else if (w.endsWith("ть")) g = w.slice(0, -2) + "в";
+      else return null;
+      return juntar(partes[0], g, partes[2]);
+    }
+    part_passivo(frase, fem, plural) {
+      var partes = this.dividir(frase);
+      if (!partes || !this.eh_infinitivo(partes[1])) return null;
+      var p = this._part_curto(partes[1], fem ? "f" : "m", !!plural);
+      return p ? juntar(partes[0], p, partes[2]) : null;
+    }
+    imperativo3(frase, plural, voz) {
+      var t = frase.split(" ")[0] === "быть" ? "fut" : "pres";
+      var s = this.verbo(frase, t, 3, plural, voz);
+      return s ? "пусть " + s : null;
+    }
+    substantivado(frase, tempo, plural, fem, voz) {
+      var m = { aor: "aor", perf: "perf", impf: "impf", fut: "fut", mqp: "mqp" };
+      var s = this.verbo(frase, has(m, tempo) ? m[tempo] : "pres", 3, false, voz === "passiva" ? "passiva" : null);
+      return s ? (plural ? "те, кто " : "тот, кто ") + s : null;
+    }
+    genero(nome) {
+      var p = nome.toLowerCase();
+      if (this._MASC_A.has(p)) return "m";
+      if (this._FEM_B.has(p) || p.endsWith("ость")) return "f";
+      if (fimEm(p, ["а", "я"]) && !p.endsWith("мя")) return "f";
+      if (fimEm(p, ["о", "е", "ё", "мя"])) return "n";
+      return "m";
+    }
+    plural_palavra(w) {
+      var low = w.toLowerCase();
+      if (has(this._PL_IRREG, low)) return this._PL_IRREG[low];
+      if (!w || !ehLetra(ultimo(w))) return w;
+      if (low.endsWith("мя")) return w.slice(0, -2) + "мена";
+      if (low.endsWith("а")) return w.slice(0, -1) + (pin(low.slice(-2, -1), RU_SIB) ? "и" : "ы");
+      if (fimEm(low, ["я", "й", "ь"])) return w.slice(0, -1) + "и";
+      if (low.endsWith("о")) return w.slice(0, -1) + "а";
+      if (fimEm(low, ["е", "ё"])) return w.slice(0, -1) + "я";
+      if (low.endsWith("ин") && low.length > 5 && low !== "воин" && low !== "блин") return w.slice(0, -2) + "е";
+      if (pin(ultimo(low), RU_SIB)) return w + "и";
+      if (!pin(ultimo(low), RU_VOG)) return w + "ы";
+      return w;
+    }
+    plural(frase) {
+      var palavras = frase.split(" ");
+      for (var k = 0; k < palavras.length; k++) {
+        var w = palavras[k];
+        if (/(ый|ий|ой)$/.test(w)) { palavras[k] = LinguaRU._adj(w, "m", true); continue; }
+        palavras[k] = this.plural_palavra(w);
+        break;
+      }
+      return palavras.join(" ");
+    }
+    static _adj(w, genero, plural) {
+      var POSS = LinguaRU.prototype._POSS;
+      if (has(POSS, w)) { var f = POSS[w]; return plural ? f[2] : (genero === "f" ? f[0] : genero === "n" ? f[1] : w); }
+      var m = /^([\s\S]+?)(ый|ий|ой)$/.exec(w);
+      if (!m) return w;
+      var r = m[1], fim = m[2];
+      var mole = fim === "ий" && !pin(r.slice(-1), RU_SIB);
+      if (plural) return r + (pin(r.slice(-1), RU_SIB) || mole ? "и" : "ы") + "е";
+      if (genero === "f") return r + (mole ? "яя" : "ая");
+      if (genero === "n") return r + (mole || (pin(r.slice(-1), "жшчщ") && fim !== "ой") ? "ее" : "ое");
+      return w;
+    }
+    flexionar_adj(frase, genero, plural) {
+      var palavras = frase.split(" ");
+      for (var k = 0; k < palavras.length; k++) {
+        var w = palavras[k];
+        if (["не", "очень", "самый"].indexOf(w) >= 0) continue;
+        palavras[k] = LinguaRU._adj(w, genero, plural);
+        break;
+      }
+      return palavras.join(" ");
+    }
+  }
+  aplicarAtributos(LinguaRU, "LinguaRU");
+
+
+  // --- grego moderno ----------------------------------------------------------------
+  var EL_TIPO_B = PYM._EL_TIPO_B, EL_IMPF = PYM._EL_IMPF, EL_COM_ACENTO = PYM._EL_COM_ACENTO;
+  function elSemAcento(s) { return trocarCaracteres(s, "άέήίόύώΐΰ", "αεηιουωϊϋ"); }
+  function elTrocaFim(w, quantos, novo) {
+    var fim = w.slice(w.length - quantos);
+    var acentuado = /[άέήίόύώ]/.test(fim);
+    if (acentuado) {
+      var m = /(?:ου|οι|ει|αι|υι|αυ|ευ)|[αεηιουω]/.exec(novo);
+      if (m) { var k = m.index + m[0].length - 1; novo = novo.slice(0, k) + EL_COM_ACENTO[novo[k]] + novo.slice(k + 1); }
+    }
+    return w.slice(0, w.length - quantos) + novo;
+  }
+  var EL_GRUPOS = /(?:αι|ει|οι|ου|υι|αυ|ευ|ηυ|[αεηιουω])/g;
+  function elSilabas(s) { return elSemAcento(s).match(EL_GRUPOS) || []; }
+  function elAcentuar(palavra, daDireita) {
+    var s = elSemAcento(palavra), grupos = [], m;
+    EL_GRUPOS.lastIndex = 0;
+    while ((m = EL_GRUPOS.exec(s)) !== null) grupos.push(m);
+    if (!grupos.length) return s;
+    var g = grupos[Math.max(0, grupos.length - daDireita)];
+    var pos = g[0].length === 2 ? g.index + 1 : g.index;
+    return s.slice(0, pos) + (has(EL_COM_ACENTO, s[pos]) ? EL_COM_ACENTO[s[pos]] : s[pos]) + s.slice(pos + 1);
+  }
+  class LinguaEL extends Lingua {
+    eh_verbo(w) { return fimEm(w, ["ω", "ώ", "ομαι", "άμαι", "ιέμαι", "ούμαι", "είμαι"]) && w.length > 2; }
+    _tipo(w) {
+      if (w === "είμαι") return "ser";
+      if (fimEm(w, ["ομαι", "ιέμαι", "άμαι", "ούμαι"])) return "med";
+      if (w.endsWith("ώ")) return EL_TIPO_B.has(w) ? "B" : "A";
+      return "1";
+    }
+    _pres(w, i) {
+      var t = this._tipo(w), r;
+      if (t === "ser") return ["είμαι", "είσαι", "είναι", "είμαστε", "είστε", "είναι"][i];
+      if (t === "1") {
+        r = w.slice(0, -1);
+        if (["λέω", "τρώω", "ακούω", "πάω", "κλαίω", "φταίω", "καίω"].indexOf(w) >= 0)
+          return w !== "πάω" ? r + ["ω", "ς", "ει", "με", "τε", "νε"][i] : ["πάω", "πας", "πάει", "πάμε", "πάτε", "πάνε"][i];
+        return r + ["ω", "εις", "ει", "ουμε", "ετε", "ουν"][i];
+      }
+      if (t === "A") return w.slice(0, -1) + ["ώ", "άς", "ά", "άμε", "άτε", "ούν"][i];
+      if (t === "B") return w.slice(0, -1) + ["ώ", "είς", "εί", "ούμε", "είτε", "ούν"][i];
+      if (w.endsWith("άμαι")) return w.slice(0, -4) + ["άμαι", "άσαι", "άται", "όμαστε", "άστε", "ούνται"][i];
+      if (fimEm(w, ["ιέμαι", "ούμαι"])) {
+        r = w.slice(0, -5);
+        if (w.slice(-5) === "ιέμαι") return r + ["ιέμαι", "ιέσαι", "ιέται", "ιόμαστε", "ιέστε", "ιούνται"][i];
+        return r + ["ούμαι", "είσαι", "είται", "ούμαστε", "είστε", "ούνται"][i];
+      }
+      return w.slice(0, -4) + ["ομαι", "εσαι", "εται", "όμαστε", "εστε", "ονται"][i];
+    }
+    _impf(w, i) {
+      var t = this._tipo(w), r, f;
+      if (t === "ser") return ["ήμουν", "ήσουν", "ήταν", "ήμασταν", "ήσασταν", "ήταν"][i];
+      if (t === "A" || t === "B") return w.slice(0, -1) + ["ούσα", "ούσες", "ούσε", "ούσαμε", "ούσατε", "ούσαν"][i];
+      if (t === "med") {
+        r = w.slice(0, -4);
+        if (fimEm(w, ["ιέμαι", "ούμαι", "άμαι"])) {
+          r = fimEm(w, ["ιέμαι", "ούμαι"]) ? w.slice(0, -5) : w.slice(0, -4);
+          return r + ["ιόμουν", "ιόσουν", "ιόταν", "ιόμασταν", "ιόσασταν", "ιόνταν"][i];
+        }
+        r = elSemAcento(r);
+        f = r + ["όμουν", "όσουν", "όταν", "όμασταν", "όσασταν", "ονταν"][i];
+        return i !== 5 ? f : elAcentuar(f, 3);
+      }
+      var fins = ["α", "ες", "ε", "αμε", "ατε", "αν"];
+      if (has(EL_IMPF, w) && EL_IMPF[w]) {
+        f = EL_IMPF[w] + fins[i];
+        if (w === "έχω") return f;
+        return elAcentuar(f, elSilabas(f).length >= 3 && i !== 3 && i !== 4 ? 3 : (i === 3 || i === 4 ? 3 : 2));
+      }
+      f = elSemAcento(w.slice(0, -1)) + fins[i];
+      var sil = elSilabas(f).length;
+      if (i === 3 || i === 4) return sil >= 3 ? elAcentuar(f, 3) : elAcentuar(f, 2);
+      if (sil < 3) f = "ε" + f;
+      return elAcentuar(f, 3);
+    }
+    _forma(w, tempo, i, voz) {
+      var t;
+      if ((voz === "passiva" || voz === "estado") && ["med", "ser"].indexOf(this._tipo(w)) < 0) {
+        t = this._tipo(w);
+        if (t === "1") w = w.slice(0, -1) + "ομαι";
+        else if (t === "A") w = w.slice(0, -1) + "ιέμαι";
+        else w = w.slice(0, -1) + "ούμαι";
+      }
+      if (tempo === "pres" || tempo === "fsubj") return this._pres(w, i);
+      if (["impf", "aor", "perf", "mqp"].indexOf(tempo) >= 0) return this._impf(w, i);
+      if (tempo === "fut") return "θα " + this._pres(w, i);
+      if (tempo === "subj") return "να " + this._pres(w, i);
+      if (tempo === "cond") return "θα " + this._impf(w, i);
+      if (tempo === "imp") {
+        t = this._tipo(w);
+        if (t === "1") {
+          var f = elSemAcento(w.slice(0, -1)) + (i >= 3 ? "ετε" : "ε");
+          return elSilabas(f).length >= 3 ? elAcentuar(f, 3) : elAcentuar(f, 2);
+        }
+        if (t === "A") return i >= 3 ? w.slice(0, -1) + "άτε" : elAcentuar(w.slice(0, -1) + "α", 2);
+        return "να " + this._pres(w, i);
+      }
+      if (tempo === "inf") return w;
+      if (tempo === "ger") {
+        t = this._tipo(w);
+        if (t === "1") return elAcentuar(w.slice(0, -1) + "οντας", 3);
+        if (t === "A" || t === "B") return w.slice(0, -1) + "ώντας";
+        return null;
+      }
+      return null;
+    }
+    verbo(frase, tempo, pessoa, plural, voz) {
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      if (!this.eh_verbo(partes[1])) return null;
+      var f = this._forma(partes[1], tempo, indicePessoa(pessoa, plural), voz || null);
+      return f ? juntar(partes[0], f, partes[2]) : null;
+    }
+    gerundio(frase) { return this.verbo(frase, "ger", 3, false); }
+    tendo(frase) {
+      var g = this.verbo(frase, "ger", 3, false);
+      var im = this.verbo(frase, "impf", 3, false);
+      return !g && im ? "αφού " + im : g;
+    }
+    part_passivo() { return null; }
+    imperativo3(frase, plural, voz) { var s = this.verbo(frase, "pres", 3, plural, voz); return s ? "ας " + s : null; }
+    substantivado(frase, tempo, plural, fem, voz) {
+      var m = { aor: "aor", perf: "perf", impf: "impf", fut: "fut", mqp: "mqp" };
+      var s = this.verbo(frase, has(m, tempo) ? m[tempo] : "pres", 3, plural, voz === "passiva" ? "passiva" : null);
+      return s ? "που " + s : null;
+    }
+    artigo_caso(caso, genero, plural) {
+      var t = has(this._ART_CASO, caso) ? this._ART_CASO[caso] : this._ART_CASO.nominative;
+      var g = { m: 0, f: 1, n: 2 }[genero || "m"];
+      return t[(plural ? 3 : 0) + (g === undefined ? 0 : g)];
+    }
+    no_caso(frase, genero, caso, plural, adjetivo) {
+      if (caso === "nominative" || caso === "vocative" || caso === null || caso === undefined) return frase;
+      var c = caso === "dative" ? "accusative" : caso;
+      var palavras = frase.split(" "), w = palavras[0], p = elSemAcento(w), novo = w;
+      var gNada = genero === null || genero === undefined;
+      if (plural) {
+        if (c === "genitive" && /(οι|ες|α|ια|εις)$/.test(p))
+          novo = !p.endsWith("ια") ? elSemAcento(w).replace(/(οι|ες|α|εις)$/, "ων") : elSemAcento(w).slice(0, -1) + "ών";
+        else if (c === "accusative" && p.endsWith("οι")) novo = elTrocaFim(w, 2, "ους");
+      } else {
+        if (p.endsWith("ος") && (genero === "m" || gNada || adjetivo)) {
+          novo = c === "accusative" ? w.slice(0, -1) : w.slice(0, -2) + "ου";
+        } else if (fimEm(p, ["ας", "ης"])) novo = w.slice(0, -1);
+        else if (fimEm(p, ["α", "η"]) && genero === "f" && c === "genitive") novo = w + "ς";
+        else if (p.endsWith("ο") && c === "genitive") novo = w.slice(0, -1) + "ου";
+        else if (p.endsWith("ι") && c === "genitive") novo = w.slice(0, -1) + "ιού";
+        else if (p.endsWith("μα") && c === "genitive") novo = w + "τος";
+      }
+      palavras[0] = novo;
+      return palavras.join(" ");
+    }
+    genero(nome) {
+      var p = elSemAcento(nome);
+      if (fimEm(p, ["ος", "ας", "ης", "ες", "ους"])) return "m";
+      if (fimEm(p, ["α", "η", "ου"])) return "f";
+      if (fimEm(p, ["ο", "ι", "μα", "ος", "ον", "υ"])) return "n";
+      return null;
+    }
+    comum() { return false; }
+    plural_palavra(w) {
+      var p = elSemAcento(w), t = elTrocaFim;
+      if (p.endsWith("ος")) return t(w, 2, "οι");
+      if (fimEm(p, ["ας", "ης"])) return t(w, 2, "ες");
+      if (p.endsWith("μα")) return w + "τα";
+      if (p.endsWith("α")) return t(w, 1, "ες");
+      if (p.endsWith("η")) return fimEm(p, ["ση", "ξη", "ψη", "πολη"]) ? t(w, 1, "εις") : t(w, 1, "ες");
+      if (p.endsWith("ο")) return t(w, 1, "α");
+      if (p.endsWith("ι")) return t(w, 1, "ια");
+      return w;
+    }
+    plural(frase) {
+      var palavras = frase.split(" ");
+      for (var k = 0; k < palavras.length; k++) {
+        var w = palavras[k];
+        if (/(ος|ός)$/.test(w) && k + 1 < palavras.length) { palavras[k] = this.flexionar_adj(w, "m", true); continue; }
+        palavras[k] = this.plural_palavra(w);
+        break;
+      }
+      return palavras.join(" ");
+    }
+    flexionar_adj(frase, genero, plural) {
+      var palavras = frase.split(" ");
+      for (var k = 0; k < palavras.length; k++) {
+        var w = palavras[k];
+        if (["δεν", "πολύ", "πιο"].indexOf(w) >= 0) continue;
+        var m = /^([\s\S]+?)(ος|ός)$/.exec(w);
+        if (!m) break;
+        var r = m[1], fim = m[2], ac = fim === "ός";
+        var depoisVogal = pin(elSemAcento(r.slice(-1)), "αεηιουω") && r.slice(-1) !== "";
+        var g = genero || "m", f;
+        if (plural) f = { m: "οί", f: "ές", n: "ά" }[g] || "οί";
+        else f = { m: "ός", f: depoisVogal ? "ά" : "ή", n: "ό" }[g] || "ός";
+        if (!ac) f = elSemAcento(f);
+        palavras[k] = r + f;
+        break;
+      }
+      return palavras.join(" ");
+    }
+  }
+  aplicarAtributos(LinguaEL, "LinguaEL");
+
+
+  // --- japonês ----------------------------------------------------------------------
+  var JA_LINHAS = PYM._JA_LINHAS, JA_ICHIDAN_KANJI = PYM._JA_ICHIDAN_KANJI, JA_I_E = PYM._JA_I_E,
+      JA_GODAN_EXC = PYM._JA_GODAN_EXC;
+  function fimEmSet(w, s) { var r = false; s.forEach(function (x) { if (w.endsWith(x)) r = true; }); return r; }
+  class LinguaJA extends Lingua {
+    _tipo(w) {
+      if (fimEm(w, ["する", "ずる"])) return "suru";
+      if (fimEm(w, ["来る", "くる"]) && (w.length <= 2 || w.endsWith("来る"))) return "kuru";
+      if (!w || !has(JA_LINHAS, ultimo(w))) return null;
+      if (w.endsWith("る")) {
+        if (fimEmSet(w, JA_GODAN_EXC)) return "godan";
+        if (fimEmSet(w, JA_ICHIDAN_KANJI) || (w.length >= 2 && JA_I_E.has(w[w.length - 2]))) return "ichidan";
+      }
+      return "godan";
+    }
+    _te_ta(w, ta) {
+      var t = this._tipo(w);
+      if (t === null) return null;
+      if (t === "suru") return w.slice(0, -2) + (ta ? "した" : "して");
+      if (t === "kuru") return w.endsWith("来る") ? w.slice(0, -1) + (ta ? "た" : "て") : w.slice(0, -2) + (ta ? "きた" : "きて");
+      if (t === "ichidan") return w.slice(0, -1) + (ta ? "た" : "て");
+      if (fimEm(w, ["行く", "いく"])) return w.slice(0, -1) + (ta ? "った" : "って");
+      if (w === "ある" || w.endsWith("ある")) return w.slice(0, -1) + (ta ? "った" : "って");
+      var fim = ultimo(w), r = w.slice(0, -1);
+      if ("うつる".indexOf(fim) >= 0) return r + (ta ? "った" : "って");
+      if ("ぬぶむ".indexOf(fim) >= 0) return r + (ta ? "んだ" : "んで");
+      if (fim === "く") return r + (ta ? "いた" : "いて");
+      if (fim === "ぐ") return r + (ta ? "いだ" : "いで");
+      if (fim === "す") return r + (ta ? "した" : "して");
+      return null;
+    }
+    _linha(w, k) { return w.slice(0, -1) + JA_LINHAS[ultimo(w)][k]; }
+    _passivo(w) {
+      var t = this._tipo(w);
+      if (t === "suru") return w.slice(0, -2) + "される";
+      if (t === "kuru") return w.endsWith("来る") ? w.slice(0, -1) + "られる" : w.slice(0, -2) + "こられる";
+      if (t === "ichidan") return w.slice(0, -1) + "られる";
+      if (t === "godan") return this._linha(w, 0) + "れる";
+      return null;
+    }
+    _masu(w) {
+      var t = this._tipo(w);
+      if (t === "suru") return w.slice(0, -2) + "し";
+      if (t === "kuru") return w.endsWith("来る") ? w.slice(0, -1) : w.slice(0, -2) + "き";
+      if (t === "ichidan") return w.slice(0, -1);
+      if (t === "godan") return this._linha(w, 1);
+      return null;
+    }
+    _forma(w, tempo, voz) {
+      if (this._tipo(w) === null) return null;
+      voz = voz || null;
+      if (voz === "estado") { var p = this._passivo(w); return p ? this._te_ta(p, false) + "いる" : null; }
+      if (voz === "passiva") { w = this._passivo(w); if (!w) return null; }
+      if (tempo === "pres" || tempo === "inf" || tempo === "subj") return w;
+      if (tempo === "fsubj") return w + "なら";
+      if (tempo === "aor" || tempo === "perf") return this._te_ta(w, true);
+      if (tempo === "impf" || tempo === "mqp") {
+        if (fimEm(w, ["ある", "いる", "居る"]) && voz === null) return this._te_ta(w, true);
+        var te = this._te_ta(w, false);
+        return te ? te + "いた" : null;
+      }
+      if (tempo === "fut" || tempo === "cond") return w + "だろう";
+      if (tempo === "imp") {
+        var t = this._tipo(w);
+        if (t === "suru") return w.slice(0, -2) + "せよ";
+        if (t === "kuru") return w.endsWith("来る") ? w.slice(0, -1) + "い" : w.slice(0, -2) + "こい";
+        if (t === "ichidan") return w.slice(0, -1) + "よ";
+        return this._linha(w, 3);
+      }
+      if (tempo === "ger") { var m = this._masu(w); return m ? m + "ながら" : null; }
+      return null;
+    }
+    verbo(frase, tempo, pessoa, plural, voz) {
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      var f = this._forma(partes[1], tempo, voz);
+      return f ? juntar(partes[0], f) : null;
+    }
+    gerundio(frase) { return this.verbo(frase, "ger", 3, false); }
+    tendo(frase) {
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      var te = this._te_ta(partes[1], false);
+      return te ? juntar(partes[0], te) : null;
+    }
+    part_passivo(frase) { return this.verbo(frase, "aor", 3, false, "passiva"); }
+    imperativo3(frase, plural, voz) { var s = this.verbo(frase, "pres", 3, plural, voz); return s ? s + "ように" : null; }
+    substantivado(frase, tempo, plural, fem, voz) {
+      var t = ["aor", "perf", "mqp"].indexOf(tempo) >= 0 ? "aor" : "pres";
+      var s = this.verbo(frase, t, 3, plural, voz === "passiva" ? "passiva" : null);
+      return s ? s + (plural ? "者たち" : "者") : null;
+    }
+  }
+  aplicarAtributos(LinguaJA, "LinguaJA");
+
+
+  // --- coreano ----------------------------------------------------------------------
+  var KO_BASE = 0xAC00, KO_D = PYM._KO_D, KO_B_WA = PYM._KO_B_WA, KO_B = PYM._KO_B, KO_S = PYM._KO_S;
+  function koDec(c) {
+    if (!c) return null;
+    var n = c.charCodeAt(0) - KO_BASE;
+    if (!(n >= 0 && n < 11172)) return null;
+    return [Math.floor(n / 588), Math.floor((n % 588) / 28), n % 28];
+  }
+  function koComp(l, v, t) { return String.fromCharCode(KO_BASE + (l * 21 + v) * 28 + t); }
+  function koFinal(c, t) { var d = koDec(c); return d ? koComp(d[0], d[1], t) : c; }
+  var KO_MUDAR = { 0: 0, 4: 4, 1: 1, 5: 5, 6: 6, 8: 9, 13: 14, 20: 6, 11: 10, 7: 7, 2: 2 };
+  class LinguaKO extends Lingua {
+    static _a_eo(r) {
+      if (r.endsWith("하")) return r.slice(0, -1) + "해";
+      var d, claro;
+      if (fimEmSet(r, KO_D)) r = r.slice(0, -1) + koFinal(ultimo(r), 8);
+      else if (fimEmSet(r, KO_B_WA)) return r.slice(0, -1) + koFinal(ultimo(r), 0) + "와";
+      else if (fimEmSet(r, KO_B)) return r.slice(0, -1) + koFinal(ultimo(r), 0) + "워";
+      else if (fimEmSet(r, KO_S)) {
+        var sem = koFinal(ultimo(r), 0);
+        claro = [0, 8].indexOf(koDec(ultimo(r))[1]) >= 0;
+        return r.slice(0, -1) + sem + (claro ? "아" : "어");
+      }
+      if (r.endsWith("르") && r.length >= 2) {
+        var ant = r[r.length - 2];
+        d = koDec(ant);
+        claro = d && [0, 8].indexOf(d[1]) >= 0;
+        return r.slice(0, -2) + koFinal(ant, 8) + (claro ? "라" : "러");
+      }
+      d = koDec(ultimo(r));
+      if (!d) return null;
+      var l = d[0], v = d[1], t = d[2];
+      claro = v === 0 || v === 8;
+      if (t) return r + (claro ? "아" : "어");
+      if (v === 18) {
+        var a2 = r.length >= 2 ? koDec(r[r.length - 2]) : null;
+        var nv = a2 && (a2[1] === 0 || a2[1] === 8) ? 0 : 4;
+        return r.slice(0, -1) + koComp(l, nv, 0);
+      }
+      if (has(KO_MUDAR, v)) return r.slice(0, -1) + koComp(l, KO_MUDAR[v], 0);
+      return r + "어";
+    }
+    _passado(r, mais) {
+      var ae = LinguaKO._a_eo(r);
+      if (!ae) return null;
+      return ae.slice(0, -1) + koFinal(ultimo(ae), 20) + (mais ? "었다" : "다");
+    }
+    _presente(r) {
+      if (fimEm(r, ["있", "없"])) return r + "다";
+      var d = koDec(ultimo(r));
+      if (!d) return null;
+      if (d[2] === 0 || d[2] === 8) return r.slice(0, -1) + koFinal(ultimo(r), 4) + "다";
+      return r + "는다";
+    }
+    _adnominal(r, passado) {
+      var d = koDec(ultimo(r));
+      if (!d) return null;
+      if (!passado) {
+        if (fimEm(r, ["있", "없"])) return r + "는";
+        return (d[2] === 8 ? r.slice(0, -1) + koFinal(ultimo(r), 0) : r) + "는";
+      }
+      var x = LinguaKO._antes_de_vogal(r), r2 = x[0];
+      if (x[1]) return r2 + "은";
+      return r2.slice(0, -1) + koFinal(ultimo(r2), 4);
+    }
+    static _antes_de_vogal(r) {
+      if (fimEmSet(r, KO_D)) return [r.slice(0, -1) + koFinal(ultimo(r), 8), true];
+      if (fimEmSet(r, KO_B) || fimEmSet(r, KO_B_WA)) return [r.slice(0, -1) + koFinal(ultimo(r), 0) + "우", false];
+      if (fimEmSet(r, KO_S)) return [r.slice(0, -1) + koFinal(ultimo(r), 0), true];
+      var d = koDec(ultimo(r));
+      return [r, !(d && (d[2] === 0 || d[2] === 8))];
+    }
+    _com_vogal(r, sv, sc) { var x = LinguaKO._antes_de_vogal(r); return x[0] + (x[1] ? sc : sv); }
+    _forma(w, tempo, voz) {
+      if (!w.endsWith("다") || w.length < 2) return null;
+      var r = w.slice(0, -1), ae;
+      if (voz === "passiva" || voz === "estado") {
+        if (voz === "estado") { ae = LinguaKO._a_eo(r); return ae ? ae + "져 있다" : null; }
+        if (r.endsWith("하")) r = r.slice(0, -1) + "되";
+        else { ae = LinguaKO._a_eo(r); if (!ae) return null; r = ae + "지"; }
+      }
+      if (tempo === "pres" || tempo === "inf" || tempo === "subj") return tempo !== "inf" ? this._presente(r) : r + "다";
+      if (tempo === "fsubj") return this._com_vogal(r, "면", "으면");
+      if (tempo === "aor" || tempo === "perf") return this._passado(r);
+      if (tempo === "mqp") return this._passado(r, true);
+      if (tempo === "impf") {
+        if (fimEm(r, ["있", "없", "이"])) return this._passado(r);
+        return r + "고 있었다";
+      }
+      if (tempo === "fut" || tempo === "cond") {
+        var x = LinguaKO._antes_de_vogal(r), r2 = x[0], d = koDec(ultimo(r2));
+        if (!d) return null;
+        if (x[1]) return r2 + "을 것이다";
+        if (d[2] === 8) return r2 + " 것이다";
+        return r2.slice(0, -1) + koFinal(ultimo(r2), 8) + " 것이다";
+      }
+      if (tempo === "imp") { ae = LinguaKO._a_eo(r); return ae ? ae + "라" : null; }
+      if (tempo === "ger") return this._com_vogal(r, "면서", "으면서");
+      return null;
+    }
+    verbo(frase, tempo, pessoa, plural, voz) {
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      var f = this._forma(partes[1], tempo, voz || null);
+      return f ? juntar(partes[0], f) : null;
+    }
+    gerundio(frase) { return this.verbo(frase, "ger", 3, false); }
+    tendo(frase) {
+      var partes = this.dividir(frase);
+      if (!partes || !partes[1].endsWith("다")) return null;
+      return juntar(partes[0], partes[1].slice(0, -1) + "고");
+    }
+    part_passivo(frase) {
+      var partes = this.dividir(frase);
+      if (!partes || !partes[1].endsWith("다")) return null;
+      var r = partes[1].slice(0, -1);
+      r = r.endsWith("하") ? r.slice(0, -1) + "되" : (LinguaKO._a_eo(r) || "") + "지";
+      var a = this._adnominal(r, true);
+      return a ? juntar(partes[0], a) : null;
+    }
+    imperativo3(frase) {
+      var partes = this.dividir(frase);
+      if (!partes || !partes[1].endsWith("다")) return null;
+      return juntar(partes[0], partes[1].slice(0, -1) + "게 하라");
+    }
+    substantivado(frase, tempo, plural) {
+      var partes = this.dividir(frase);
+      if (!partes || !partes[1].endsWith("다")) return null;
+      var a = this._adnominal(partes[1].slice(0, -1), ["aor", "perf", "mqp"].indexOf(tempo) >= 0);
+      return a ? juntar(partes[0], a) + (plural ? " 자들" : " 자") : null;
+    }
+  }
+  aplicarAtributos(LinguaKO, "LinguaKO");
+
+  // --- chinês -----------------------------------------------------------------------
+  class LinguaZH extends Lingua {
+    _forma(f, tempo, voz) {
+      if (!f || /[A-Za-z]/.test(f)) return null;
+      if (voz === "estado") return "已被" + f;
+      if (voz === "passiva") {
+        if (["aor", "perf", "mqp"].indexOf(tempo) >= 0) return "被" + f + "了";
+        if (tempo === "fut" || tempo === "cond") return "将被" + f;
+        return "被" + f;
+      }
+      var estado = iniEm(f, this._ESTADO);
+      if (["pres", "inf", "subj", "fsubj", "imp"].indexOf(tempo) >= 0) return f;
+      if (tempo === "impf") return estado ? f : "在" + f;
+      if (tempo === "aor" || tempo === "perf") return estado ? f : f + "了";
+      if (tempo === "mqp") return "已经" + f + (estado ? "" : "了");
+      if (tempo === "fut") return "将" + f;
+      if (tempo === "cond") return "会" + f;
+      if (tempo === "ger") return f + "着";
+      return null;
+    }
+    verbo(frase, tempo, pessoa, plural, voz) { return this._forma(frase, tempo, voz || null); }
+    gerundio(frase) { return this._forma(frase, "ger", null); }
+    tendo(frase) { var f = this._forma(frase, "aor", null); return f && f.endsWith("了") ? f : (f ? f + "后" : null); }
+    part_passivo(frase) { var f = this._forma(frase, "aor", "passiva"); return f ? f + "的" : null; }
+    imperativo3(frase, plural, voz) { var f = this._forma(frase, "pres", voz || null); return f ? "愿" + f : null; }
+    substantivado(frase, tempo, plural, fem, voz) {
+      var t = ["aor", "perf", "mqp"].indexOf(tempo) >= 0 ? "aor" : "pres";
+      var f = this._forma(frase, t, voz === "passiva" ? "passiva" : null);
+      return f ? f + "的人" : null;
+    }
+  }
+  aplicarAtributos(LinguaZH, "LinguaZH");
+
+
+  // --- árabe ------------------------------------------------------------------------
+  var AR_KAN = PYM._AR_KAN, AR_PASSADOS = PYM._AR_PASSADOS;
+  function arSemTashkil(w) { return w.replace(/[ً-ْ]/g, ""); }
+  class LinguaAR extends Lingua {
+    _raiz(w) {
+      w = arSemTashkil(w).split("ّ").join("");
+      return w.startsWith("ي") && w.length >= 3 ? w.slice(1) : null;
+    }
+    _passado3(w) {
+      var sem = arSemTashkil(w);
+      if (has(AR_PASSADOS, sem)) return AR_PASSADOS[sem];
+      var r = this._raiz(w);
+      if (!r) return null;
+      if (r.length === 3) {
+        if ("وي".indexOf(r[1]) >= 0) return r[0] + "ا" + r[2];
+        if (r[2] === "ي") return r.slice(0, 2) + "ى";
+        if (r[2] === "و") return r.slice(0, 2) + "ا";
+        return r;
+      }
+      if (r.length === 2 && w.endsWith("ّ")) return r + "ّ";
+      if (iniEm(r, ["ست", "ن"]) || (r.length === 4 && r[1] === "ت")) return "ا" + r;
+      return r;
+    }
+    _passado(w, i) {
+      var p = this._passado3(w);
+      if (!p) return null;
+      if (i === 2) return p;
+      if (i === 5) {
+        if (fimEm(p, ["ى", "ا"]) && p.length === 3) return p.slice(0, -1) + "وا";
+        return p + "وا";
+      }
+      var r = p;
+      if (p.length === 3 && p[1] === "ا") r = p[0] + p[2];
+      else if (p.length === 3 && p.endsWith("ى")) r = p.slice(0, -1) + "ي";
+      else if (p.length === 3 && p.endsWith("ا")) r = p.slice(0, -1) + "و";
+      return r + ["ت", "ت", "", "نا", "تم", ""][i];
+    }
+    _presente(w, i) {
+      w = arSemTashkil(w);
+      if (!w.startsWith("ي") || w.length < 3) return null;
+      var r = w.slice(1), pref = ["أ", "ت", "ي", "ن", "ت", "ي"][i];
+      if (pref === "أ" && r.startsWith("أ")) return "آ" + r.slice(1);
+      if (i === 4 || i === 5) {
+        if (fimEm(r, ["ي", "و", "ى"])) r = r.slice(0, -1);
+        return pref + r + "ون";
+      }
+      return pref + r;
+    }
+    _imperativo(w, plural) {
+      var r = this._raiz(w);
+      if (!r) return null;
+      var esp = { "أخذ": ["خذ", "خذوا"], "أكل": ["كل", "كلوا"], "أمر": ["مر", "مروا"] };
+      if (has(esp, r)) return esp[r][plural ? 1 : 0];
+      if (r.length === 3 && r[0] === "أ") r = "ئ" + r.slice(1);
+      if (r.length === 3) {
+        if ("وي".indexOf(r[1]) >= 0) return plural ? r[0] + r[1] + r[2] + "وا" : r[0] + r[2];
+        if ("يو".indexOf(r[2]) >= 0) return "ا" + r.slice(0, 2) + (plural ? "وا" : "");
+        return "ا" + r + (plural ? "وا" : "");
+      }
+      if (iniEm(r, ["ست", "ن"]) || (r.length === 4 && r[1] === "ت")) r = "ا" + r;
+      return r + (plural ? "وا" : "");
+    }
+    _maful(w, plural, fem) {
+      var r = this._raiz(w);
+      if (!r || r.length !== 3 || "وي".indexOf(r[1]) >= 0 || "يو".indexOf(r[2]) >= 0) return null;
+      var m = "م" + r[0] + r[1] + "و" + r[2];
+      return m + (fem && !plural ? "ة" : "") + (plural && !fem ? "ون" : plural ? "ات" : "");
+    }
+    _forma(w, tempo, i, voz, fem) {
+      var p;
+      if (voz === "passiva" || voz === "estado") {
+        var m = this._maful(w, i >= 3, !!fem);
+        if (!m) return null;
+        if (voz === "estado" || ["pres", "fsubj", "subj"].indexOf(tempo) >= 0) return m;
+        if (tempo === "fut") return i < 3 ? "سيكون " + m : "سيكونون " + m;
+        return AR_KAN[i] + " " + m;
+      }
+      if (["pres", "fsubj", "subj", "inf"].indexOf(tempo) >= 0) return this._presente(w, i);
+      if (tempo === "aor" || tempo === "perf") return this._passado(w, i) || (AR_KAN[i] + " " + (this._presente(w, i) || ""));
+      if (tempo === "impf") {
+        if (arSemTashkil(w) === "يكون") return AR_KAN[i];
+        p = this._presente(w, i);
+        return p ? AR_KAN[i] + " " + p : null;
+      }
+      if (tempo === "mqp") { p = this._passado(w, i); return p ? AR_KAN[i] + " قد " + p : null; }
+      if (tempo === "fut") { p = this._presente(w, i); return p ? "س" + p : null; }
+      if (tempo === "cond") { p = this._presente(w, i); return p ? "قد " + p : null; }
+      if (tempo === "imp") return this._imperativo(w, i >= 3);
+      if (tempo === "ger") { p = this._presente(w, i); return p ? "وهو " + p : null; }
+      return null;
+    }
+    verbo(frase, tempo, pessoa, plural, voz, fem) {
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      var f = this._forma(partes[1], tempo, indicePessoa(pessoa, plural), voz || null, fem);
+      return f ? juntar(partes[0], f, partes[2]) : null;
+    }
+    gerundio(frase) { return this.verbo(frase, "ger", 3, false); }
+    tendo(frase) { var p = this.verbo(frase, "aor", 3, false); return p ? "وقد " + p : null; }
+    part_passivo(frase, fem, plural) {
+      var partes = this.dividir(frase);
+      if (!partes) return null;
+      var m = this._maful(partes[1], !!plural, !!fem);
+      return m ? juntar(partes[0], m, partes[2]) : null;
+    }
+    imperativo3(frase, plural, voz) {
+      if (frase.split(" ")[0] === "يكون") return !plural ? "ليكن" + frase.slice(4) : "ليكونوا" + frase.slice(4);
+      var s = this.verbo(frase, "pres", 3, plural, voz);
+      return s ? "ل" + s : null;
+    }
+    substantivado(frase, tempo, plural, fem, voz) {
+      var t = ["aor", "perf", "mqp"].indexOf(tempo) >= 0 ? "aor" : "pres";
+      var s = this.verbo(frase, t, 3, plural, voz === "passiva" ? "passiva" : null);
+      if (!s) return null;
+      return (plural ? "الذين" : (fem ? "التي" : "الذي")) + " " + s;
+    }
+    genero(nome) { return fimEm(nome, ["ة", "اء"]) && !nome.endsWith("ماء") ? "f" : "m"; }
+    flexionar_adj(frase, genero) {
+      var palavras = frase.split(" "), w = palavras[0];
+      if (genero === "f" && !fimEm(w, ["ة", "ى", "اء"])) palavras[0] = w + "ة";
+      return palavras.join(" ");
+    }
+  }
+  aplicarAtributos(LinguaAR, "LinguaAR");
+
+  // --- português (usa as funções pt* acima) ----------------------------------------
+  class LinguaPT extends Lingua {
+    constructor() {
+      super();
+      this.antepostos = PYM._PT_ANTEPOSTOS;
+      this.atonos = PRONOME_ATONO_PT;
+      this.adverbiais = ADVERBIAIS_PT;
+      this.fixas = FORMAS_FIXAS_PT;
+    }
+    verbo(frase, tempo, pessoa, plural, voz, fem) {
+      var s = ptVerboFrase(frase, tempo === "aor" ? "perf" : tempo, pessoa, plural, voz || null);
+      if (s && (voz === "passiva" || voz === "estado") && fem) {
+        var palavras = s.split(" ");
+        for (var j = 0; j < palavras.length; j++)
+          if (palavras[j] !== "não" && j > 0) { palavras[j] = ptFemAdjetivo(palavras[j]); break; }
+        s = palavras.join(" ");
+      }
+      return s;
+    }
+    gerundio(frase, voz) { return ptVerboFrase(frase, "ger", 3, false, voz || null); }
+    tendo(frase) { var s = ptVerboFrase(frase, "part", 3, false); return s ? "tendo " + s : null; }
+    part_passivo(frase, fem, plural) {
+      var palavras = frase.split(" ");
+      var k = palavras[0] === "não" && palavras.length > 1 ? 1 : 0;
+      var part = palavras[k].indexOf("-") < 0 ? ptPartPassiva(palavras[k]) : null;
+      if (!part) return null;
+      var s = palavras.slice(0, k).concat([part], palavras.slice(k + 1)).join(" ");
+      return ptFlexionarFrase(s, !!plural, !!fem, true);
+    }
+    imperativo3(frase, plural, voz) { var s = ptVerboFrase(frase, "subj", 3, plural, voz || null); return s ? "que " + s : null; }
+    substantivado(frase, tempo, plural, fem, voz) {
+      var m = { pres: "pres", impf: "impf", aor: "perf", perf: "perf", fut: "fut", mqp: "mqp" };
+      var t = m[tempo || "pres"] || "pres";
+      var s = ptVerboFrase(frase, t, 3, plural, voz === "passiva" ? voz : null);
+      return s ? "que " + s : null;
+    }
+    genero(nome) { return ptFeminino(nome) ? "f" : "m"; }
+    comum(nome) { return ptComum(nome); }
+    so_plural(nome) { return ptSoPlural(nome); }
+    plural(frase) { return ptFlexionarFrase(frase, true); }
+    flexionar_adj(frase, genero, plural) { return ptFlexionarFrase(frase, plural, genero === "f", true); }
+  }
+  aplicarAtributos(LinguaPT, "LinguaPT");
+
+
+  // --- idiomas e glosa com conjugação/concordância (igual a LINGUAS, glosa_verbo,
+  // _glosa_morf e _concordar de ploion.py) --------------------------------------------
+  aplicarAtributos(Lingua, "Lingua");
+  aplicarAtributos(LinguaRomanica, "LinguaRomanica");
+  [[LinguaES, "LinguaES"], [LinguaIT, "LinguaIT"], [LinguaFR, "LinguaFR"], [LinguaEN, "LinguaEN"]].forEach(function (c) {
+    aplicarAtributos(c[0], c[1]);
+  });
+  var LINGUAS = { pt: new LinguaPT(), es: new LinguaES(), it: new LinguaIT(), fr: new LinguaFR(), en: new LinguaEN(),
+                  de: new LinguaDE(), ru: new LinguaRU(), el: new LinguaEL(), ja: new LinguaJA(), ko: new LinguaKO(),
+                  zh: new LinguaZH(), ar: new LinguaAR() };
+  var ARTIGO_GREGO_MODERNO = PYM.ARTIGO_GREGO_MODERNO, CASO_ARTIGO = PYM._CASO_ARTIGO;
+  var ELISAO_MARCAS = PYM.ELISAO_MARCAS, ELISOES = PYM.ELISOES, CONTRACAO_PRONOME_PT = PYM.CONTRACAO_PRONOME_PT;
+  // dict.get do Python: ausente -> null
+  function pg(o, k) { return o && o[k] !== undefined ? o[k] : null; }
+  function sigsPt(v) {
+    if (v._sigs_pt && v._sigs_pt.length) return v._sigs_pt;
+    if (v.significados && v.significados.length) return v.significados;
+    return [""];
+  }
+  var T_IND = { pres: "pres", impf: "impf", aor: "aor", perf: "perf", mqp: "mqp", fut: "fut" };
+  function glosaVerbo(L, sig, a) {
+    if (!a || !a.modo) return null;
+    var modo = a.modo, tempo = pg(a, "tempo"), pessoa = a.pessoa, plural = a.plural, voz = pg(a, "voz");
+    if (modo === "indicative") return L.verbo(sig, T_IND[tempo || "pres"] || "pres", pessoa, plural, voz);
+    if (modo === "subjunctive") {
+      var t = ["ἐάν", "ὅταν", "ἐπάν"].indexOf(pg(a, "conjuncao")) >= 0 ? L.fsubj : "subj";
+      return L.verbo(sig, t, pessoa, plural, voz);
+    }
+    if (modo === "optative") return L.verbo(sig, "cond", pessoa, plural, voz);
+    if (modo === "imperative") {
+      if (pessoa === 2) return L.verbo(sig, "imp", 2, plural, voz);
+      return L.imperativo3(sig, plural, voz);
+    }
+    if (modo === "infinitive") return voz === "passiva" ? L.verbo(sig, "inf", 3, false, "passiva") : null;
+    if (modo === "participle") {
+      if (voz === "passiva" || (tempo === "perf" && (voz === "media" || voz === "estado")))
+        return L.part_passivo(sig, pg(a, "genero") === "f", plural);
+      if (tempo === "aor" || tempo === "perf") return L.tendo(sig);
+      return L.gerundio(sig, voz);
+    }
+    return null;
+  }
+  function sigsPtClasse(v, td) {
+    var c = v.classe || "";
+    return c === "adjetivo" || c === td("adjetivo") ? "adjetivo" : c;
+  }
+  function glosaMorf(L, dic, palavra, v, regente, analise, aposArt, conjuncao, tr, td) {
+    var r0 = glosaFlexionada(dic, palavra, v, regente, tr, td), saida = r0[0], novo = r0[1];
+    var tipo = tipoGlosa(v, td);
+    if ((tipo === null && sigsPtClasse(v, td) === "adjetivo") || POSSESSIVOS_GR.indexOf(v.lema) >= 0) tipo = "adj";
+    var info = { tipo: tipo };
+    var sigs = v.significados && v.significados.length ? v.significados : [""];
+    var forma = formaAguda(palavra);
+    var fixa = has(L.fixas, forma) ? L.fixas[forma] : null;
+    if (fixa) return [fixa, null, info];
+    if (tipo === "pronome" && dic && dic.flexoes) info.caso = dic.tracos(palavra, v)[0];
+    if (v.lema === "ὦ" || tipo === "prep" || tipo === "pronome") return [saida, novo, info];
+    var a = analise || null;
+    if (a === null && dic && dic.flexoes && ["verbo", "nome", "adj"].indexOf(tipo) >= 0) {
+      a = escolherAnalise(dic.analisesForma(palavra, v), palavra, v.lema, !!conjuncao);
+      if (a !== null) a.conjuncao = conjuncao || null;
+    }
+    if (tipo === "verbo") {
+      if (!a && grSimples(palavra) === grSimples(v.lema))
+        a = { modo: "indicative", tempo: "pres", pessoa: 1, plural: false, voz: null, caso: null, genero: "m",
+              plural_certo: false, genero_certo: null, caso_certo: null };
+      if (!a) return [saida, novo, info];
+      var sig = resumirSignificado(sigs[0]), voz = pg(a, "voz");
+      if (voz && v.lema.endsWith("ω") && dic._porLema) {
+        var depoente = dic._porLema.get(v.lema.slice(0, -1) + "ομαι");
+        if (depoente) {
+          v = depoente;
+          sigs = depoente.significados && depoente.significados.length ? depoente.significados : [""];
+          sig = resumirSignificado(sigs[0]);
+        }
+      }
+      if (fimEm(v.lema, ["μαι", "μην"])) voz = null;
+      var i = v.i_passiva;
+      if (!(typeof i === "number" && i % 1 === 0 && i >= 0 && i < sigs.length))
+        i = sentidoMarcado(sigsPt(v), voz === "passiva" ? ["pass."] : ["méd.", "pass."]);
+      if (voz && i !== null && i < sigs.length) { sig = resumirSignificado(sigs[i]); voz = null; }
+      if (voz === "media" && ["perf", "mqp"].indexOf(pg(a, "tempo")) >= 0 && pg(a, "modo") === "indicative") voz = "estado";
+      a = Object.assign({}, a, { voz: voz });
+      var g;
+      if (a.modo === "participle" && aposArt) {
+        g = L.substantivado(sig, pg(a, "tempo"), a.plural, pg(a, "genero") === "f", voz);
+        info.subst = !!g;
+      } else {
+        g = glosaVerbo(L, sig, a);
+        info.finito = !!g && ["indicative", "subjunctive", "optative", "imperative"].indexOf(a.modo) >= 0;
+        info.analise = a;
+        info.sig = sig;
+      }
+      return g ? [g, null, info] : [saida, novo, info];
+    }
+    if (tipo === "artigo") {
+      var k = has(ARTIGO_FORMAS, forma) ? ARTIGO_FORMAS[forma] : 0;
+      info.plural = k >= 2;
+      info.fem_gr = k % 2 === 1;
+      info.nu = tr(ARTIGOS_GLOSA[k]);
+      if (L.codigo === "el" && has(ARTIGO_GREGO_MODERNO, forma)) return [ARTIGO_GREGO_MODERNO[forma], novo, info];
+      return [saida, novo, info];
+    }
+    if (has(L.adverbiais, v.lema) && !aposArt) return [L.adverbiais[v.lema], null, info];
+    if (tipo === "nome" || tipo === "adj") {
+      var nucleo = resumirSignificado(sigs[0]);
+      var iPref = has(SENTIDO_PREFERIDO, v.lema) ? SENTIDO_PREFERIDO[v.lema] : null;
+      var escolhido = iPref !== null && iPref < sigs.length ? resumirSignificado(sigs[iPref]) : nucleo;
+      var m = L.artigo_inicial ? L.artigo_inicial.exec(escolhido) : null;
+      var novoNucleo = m && tipo === "nome" ? escolhido.slice(m[0].length) : escolhido;
+      var cabeca = novoNucleo.split(" ")[0];
+      var gArt = m && m[1] ? L.genero_do_artigo(m[1]) : null;
+      info.genero = gArt ? gArt[0] : L.genero(cabeca);
+      if (info.genero === undefined) info.genero = null;
+      if (!m && tipo === "nome" && L.comum(cabeca)) info.genero = null;
+      info.caso = a ? pg(a, "caso_certo") : (grSimples(palavra) === grSimples(v.lema) ? "nominative" : null);
+      info.proprio = ["nome próprio", td("nome próprio")].indexOf(v.classe || "") >= 0;
+      info.plural = !!(a && a.plural_certo);
+      info.so_plural = tipo === "nome" && !!L.so_plural(cabeca);
+      info.gen_gr = a ? pg(a, "genero_certo") : null;
+      info.sem_analise = a === null;
+      if (tipo === "nome" && info.plural) novoNucleo = L.plural(novoNucleo);
+      if (novoNucleo !== nucleo && saida.indexOf(nucleo) >= 0) {
+        var p0 = saida.indexOf(nucleo);
+        saida = saida.slice(0, p0) + novoNucleo + saida.slice(p0 + nucleo.length);
+      }
+    }
+    return [saida, novo, info];
+  }
+  function formatar(modelo, x) {
+    var k = modelo.indexOf("{}");
+    return k < 0 ? modelo : modelo.slice(0, k) + x + modelo.slice(k + 2);
+  }
+  function concordar(L, texto, unidades, infos) {
+    unidades = unidades.slice().sort(function (a, b) { return a[0] - b[0]; });
+    var novas = unidades.slice(), n = novas.length;
+    var inf = unidades.map(function (u) { return infos.get(u[0]) || {}; });
+    var lema = unidades.map(function (u) { var v = (u[3] || {}).verbete; return v ? pg(v, "lema") : null; });
+    function colados(k1, k2) {
+      var a = Math.min(k1, k2), b = Math.max(k1, k2);
+      for (var j = a; j < b; j++) if (texto.slice(unidades[j][1], unidades[j + 1][0]).trim()) return false;
+      return true;
+    }
+    function troca(k, t) { var u = novas[k]; novas[k] = [u[0], u[1], t, u[3]]; }
+    function trocaPar(i, j, ti, tj) {
+      var a = novas[i], b = novas[j];
+      novas[i] = [a[0], a[1], ti === undefined ? b[2] : ti, b[3]];
+      novas[j] = [b[0], b[1], tj === undefined ? a[2] : tj, a[3]];
+    }
+    var k, j, info, i, d;
+    // 1) adjetivos
+    for (k = 0; k < n; k++) {
+      info = inf[k];
+      if (info.tipo !== "adj") continue;
+      var artigoAntes = k > 0 && inf[k - 1].tipo === "artigo" && colados(k - 1, k);
+      if (info.sem_analise && artigoAntes) info.plural = pg(inf[k - 1], "plural");
+      var melhor = null, ds = [1, -1, 2, -2, 3, -3];
+      for (d = 0; d < ds.length; d++) {
+        j = k + ds[d];
+        if (!(j >= 0 && j < n) || !colados(k, j)) continue;
+        var ij = inf[j];
+        if (ij.tipo === "nome" && pg(ij, "plural") === pg(info, "plural") &&
+            (!info.caso || !ij.caso || ij.caso === info.caso)) { melhor = ij; break; }
+      }
+      info.junto_de = melhor;
+      var v = (novas[k][3] || {}).verbete || {};
+      var sigs = v.significados || [], sp = sigsPt(v), base = novas[k][2];
+      if (melhor === null && artigoAntes) {
+        i = sentidoMarcado(sp, ["subst."]);
+        if (i !== null && i < sigs.length) {
+          base = resumirSignificado(sigs[i]);
+          info.tipo = "nome";
+          info.genero = L.genero(base.split(" ")[0]);
+          if (info.genero === undefined) info.genero = null;
+        }
+      }
+      if (info.plural) {
+        i = sentidoMarcado(sp, ["pl."]);
+        if (i !== null && i < sigs.length) {
+          base = resumirSignificado(sigs[i]);
+          troca(k, L.flexionar_adj(base, info.gen_gr || "m", false));
+          continue;
+        }
+      }
+      if (info.tipo === "nome") { troca(k, info.plural ? L.plural(base) : base); continue; }
+      var g = info.gen_gr || "m";
+      if (melhor !== null && pg(melhor, "genero") !== null) g = melhor.genero;
+      if (L.codigo === "ar" && POSSESSIVOS_GR.indexOf(lema[k]) >= 0) continue;
+      if (g !== "m" || info.plural || base !== novas[k][2]) troca(k, L.flexionar_adj(base, g, pg(info, "plural")));
+    }
+    // 2) artigos
+    var contraste = false;
+    for (k = 0; k < n; k++) {
+      info = inf[k];
+      if (info.tipo !== "artigo") continue;
+      var nu = info.nu || "", palavras = novas[k][2].split(" ");
+      var prox = k + 1 < n && colados(k, k + 1) ? lema[k + 1] : null;
+      if ((prox === "μέν" || prox === "δέ") && L.uns_outros &&
+          (k + 2 >= n || ["nome", "adj"].indexOf(inf[k + 2].tipo) < 0)) {
+        var jj = (info.plural ? 2 : 0) + (info.fem_gr ? 1 : 0), nv;
+        if (prox === "μέν") { nv = L.uns_outros.uns[jj]; contraste = true; troca(k + 1, ""); }
+        else if (contraste) nv = L.uns_outros.outros[jj];
+        else nv = L.uns_outros.ele[jj];
+        troca(k, nv);
+        continue;
+      }
+      if (k + 1 < n && inf[k + 1].subst && colados(k, k + 1)) {
+        if (L.sem_artigo || L.prefixo_artigo) troca(k, "");
+        else if (L.artigo_subst && Object.keys(L.artigo_subst).length && has(L.artigo_subst, palavras[palavras.length - 1])) {
+          palavras[palavras.length - 1] = L.artigo_subst[palavras[palavras.length - 1]];
+          troca(k, palavras.join(" "));
+        }
+        continue;
+      }
+      var alvo = null, jAlvo = null;
+      for (j = k + 1; j < Math.min(k + 4, n); j++) {
+        var ijj = inf[j];
+        if (!colados(k, j) || ["adj", "nome"].indexOf(ijj.tipo) < 0) break;
+        if (ijj.tipo === "nome") { alvo = ijj; jAlvo = j; break; }
+        if (pg(ijj, "junto_de") !== null) {
+          alvo = ijj.junto_de;
+          jAlvo = null;
+          for (var x = j; x < Math.min(j + 4, n); x++) if (inf[x] === alvo) { jAlvo = x; break; }
+          break;
+        }
+      }
+      if (L.sem_artigo || L.prefixo_artigo) {
+        var alvoK = jAlvo !== null ? jAlvo : (k + 1 < n && colados(k, k + 1) &&
+                    ["nome", "adj"].indexOf(inf[k + 1].tipo) >= 0 ? k + 1 : null);
+        var modelo = nu && novas[k][2].indexOf(nu) >= 0 ? novas[k][2].replace(nu, function () { return "{}"; }) : "{}";
+        if (alvoK === null) continue;
+        troca(k, "");
+        if (L.prefixo_artigo) {
+          var ate = alvoK + 1 + (alvoK + 1 < n && inf[alvoK + 1].tipo === "adj" && colados(alvoK, alvoK + 1) ? 1 : 0);
+          for (var y = k + 1; y < ate; y++) {
+            var w = novas[y][2];
+            if (w && !w.startsWith(L.prefixo_artigo) && ["nome", "adj"].indexOf(inf[y].tipo) >= 0 &&
+                !inf[y].proprio && POSSESSIVOS_GR.indexOf(lema[y]) < 0) troca(y, L.prefixo_artigo + w);
+          }
+        }
+        if (modelo !== "{}") troca(alvoK, formatar(modelo, novas[alvoK][2]));
+        continue;
+      }
+      var ultimaP = palavras[palavras.length - 1];
+      if (!palavras.length || !L.artigos || L.artigos.indexOf(ultimaP) < 0) continue;
+      if (k > 0 && k + 1 < n && inf[k - 1].tipo === "nome" && inf[k + 1].tipo === "adj" &&
+          pg(inf[k + 1], "junto_de") === inf[k - 1] && colados(k - 1, k + 1) && palavras.length === 1) {
+        troca(k, "");
+        continue;
+      }
+      if (!L.art_com_proprio && alvo !== null && alvo.proprio && jAlvo === k + 1) {
+        troca(k, novas[k][2].slice(0, novas[k][2].length - ultimaP.length).replace(/\s+$/, ""));
+        continue;
+      }
+      if (!L.art_com_possessivo && palavras.length === 1) {
+        var temPoss = false;
+        for (x = k + 1; x < Math.min(k + 4, n); x++) if (colados(k, x) && POSSESSIVOS_GR.indexOf(lema[x]) >= 0) temPoss = true;
+        if (temPoss) { troca(k, ""); continue; }
+      }
+      if (alvo !== null && pg(alvo, "genero") !== null) {
+        var art = L.artigo(alvo.genero, info.plural || alvo.so_plural);
+        if (art) { palavras[palavras.length - 1] = art; troca(k, palavras.join(" ")); }
+      }
+    }
+    // 3) adjetivo e substantivo na ordem do idioma
+    k = 0;
+    while (k + 1 < n) {
+      var ia = inf[k], ib = inf[k + 1];
+      if (L.adj_depois && ia.tipo === "adj" && ib.tipo === "nome" && pg(ia, "junto_de") === ib &&
+          (!ia.caso || !ib.caso || ia.caso === ib.caso) && pg(ia, "plural") === pg(ib, "plural") && colados(k, k + 1) &&
+          !(L.antepostos || new Set()).has(novas[k][2].split(" ")[0].toLowerCase())) {
+        trocaPar(k, k + 1);
+        k += 2;
+        continue;
+      }
+      k += 1;
+    }
+    if (!L.adj_depois) {
+      for (k = 1; k + 1 < n; k++)
+        if (inf[k].tipo === "artigo" && novas[k][2] === "" && inf[k - 1].tipo === "nome" &&
+            inf[k + 1].tipo === "adj" && pg(inf[k + 1], "junto_de") === inf[k - 1]) trocaPar(k - 1, k + 1);
+    }
+    if (!L.art_com_possessivo && L.adj_depois) {
+      for (k = n - 1; k > 0; k--) {
+        j = k - 1;
+        while (j > 0 && novas[j][2] === "" && colados(j, k)) j--;
+        if (POSSESSIVOS_GR.indexOf(lema[k]) >= 0 && inf[j].tipo === "nome" && colados(j, k) &&
+            pg(inf[k], "junto_de") === inf[j]) trocaPar(j, k, L.possessivo_curto(novas[k][2]));
+      }
+    }
+    if (L.codigo === "el") {
+      for (k = 0; k < n; k++) {
+        if (inf[k].tipo !== "artigo") continue;
+        var formaA = formaAguda((novas[k][3] || {}).grego || "");
+        var caso = has(CASO_ARTIGO, formaA) ? CASO_ARTIGO[formaA] : null, run = [];
+        for (j = k + 1; j < Math.min(k + 4, n); j++) {
+          if (!colados(k, j) || ["adj", "nome"].indexOf(inf[j].tipo) < 0) break;
+          run.push(j);
+          if (inf[j].tipo === "nome") break;
+        }
+        if (!run.length || inf[run[run.length - 1]].tipo !== "nome") continue;
+        var nome = inf[run[run.length - 1]];
+        if (caso === null) caso = nome.caso || "nominative";
+        var gg = nome.genero || (inf[k].fem_gr ? "f" : "m"), pl = !!inf[k].plural;
+        if (novas[k][2]) troca(k, L.artigo_caso(caso, gg, pl));
+        run.forEach(function (jr) {
+          troca(jr, L.no_caso(novas[jr][2], inf[jr].tipo === "adj" ? gg : pg(nome, "genero"), caso, pl, inf[jr].tipo === "adj"));
+        });
+      }
+      for (k = 1; k < n; k++) {
+        var wk = novas[k][2], ant = novas[k - 1][2];
+        if (inf[k].tipo === "artigo" && colados(k - 1, k) && ant.endsWith("σε") &&
+            (ant === "σε" || ant.endsWith(" σε")) && wk) {
+          var antes = ant.slice(0, -2).replace(/\s+$/, "");
+          var junto = wk.startsWith("στ") ? wk : "σ" + wk;
+          novas[k - 1] = [novas[k - 1][0], novas[k - 1][1], antes, novas[k - 1][3]];
+          troca(k, junto);
+        }
+      }
+    }
+    // 4) εἰσβαίνω εἰς: entrar "no"
+    if (L.em_entrar)
+      for (k = 1; k < n; k++)
+        if (lema[k] === "εἰς" && iniEm(lema[k - 1] || "", ["εἰσ", "ἐμ", "ἐν"]) && inf[k - 1].tipo === "verbo" &&
+            colados(k - 1, k)) troca(k, L.em_entrar);
+    // 5) εἰμί + lugar: estar
+    if (L.estar)
+      for (k = 0; k < n - 1; k++) {
+        var an = inf[k].analise;
+        if (lema[k] === "εἰμί" && an && LUGAR_ESTAR.indexOf(lema[k + 1]) >= 0 && colados(k, k + 1)) {
+          var ge = glosaVerbo(L, L.estar, an);
+          if (ge) troca(k, ge);
+        }
+      }
+    // 6) pronome átono antes do verbo
+    for (k = 1; k < n; k++) {
+      if (inf[k].tipo !== "pronome" || ["accusative", "dative"].indexOf(inf[k].caso) < 0 ||
+          !inf[k - 1].finito || !colados(k - 1, k)) continue;
+      if (L.objeto_antes) { trocaPar(k - 1, k); continue; }
+      var atono = has(L.atonos, novas[k][2]) ? L.atonos[novas[k][2]] : null;
+      if (!atono || iniEm(novas[k - 1][2], ["que ", "qui ", "che "])) continue;
+      if (L.atonos_acus.has(atono) && inf[k].caso !== "accusative") continue;
+      var a2 = novas[k - 1][2];
+      if (L.codigo === "fr" && /^[aeiouhâéèêîôûœ]/.test(a2) && ["me", "te", "le", "la"].indexOf(atono) >= 0) {
+        trocaPar(k - 1, k, atono[0] + "'" + a2, "");
+        continue;
+      }
+      trocaPar(k - 1, k, atono);
+    }
+    // 7) δέ, γάρ, οὖν no começo da oração
+    for (k = 1; k < n; k++) {
+      var vv = (novas[k][3] || {}).verbete;
+      if (!vv || POSPOSITIVAS.indexOf(vv.lema) < 0 || !colados(k - 1, k)) continue;
+      if (k - 1 === 0 || /[.,;:·!?;\n]/.test(texto.slice(novas[k - 2][1], novas[k - 1][0]))) trocaPar(k - 1, k);
+    }
+    return novas;
+  }
+
+  // ---- tradução aproximada (igual a glosa_aproximada e contrair_glosa)
+  Dicionario.prototype.analisesForma = function (p, v) {
+    if (!this.flexoes || !v) return [];
+    var ids = [], outros = [], an = this.flexoes.analises;
+    function num(i) { return String(i).split(",").filter(function (x) { return /^\d+$/.test(x); }).map(Number); }
+    this.flexionadas(p, true).forEach(function (x) {
+      (x[0] === v ? ids : outros).push.apply(x[0] === v ? ids : outros, num(x[2]));
+    });
+    if (!ids.length && ((v.classe || "") === "verbo" || v.classe === this._td("verbo"))) ids = outros;
+    if (!ids.length && grSimples(p) !== grSimples(v.lema || ""))
+      this.flexionadas(p, false).forEach(function (x) { if (x[0] === v) ids.push.apply(ids, num(x[2])); });
+    return ids.filter(function (i) { return i >= 0 && i < an.length; })
+      .map(function (i) { return an[i].split(/\s+/).filter(Boolean); });
+  };
+  Dicionario.prototype._td = function (t) { return t; };
+  function ehMaiusculaInicial(p) { var c = Array.from(p)[0]; return !!c && c !== c.toLowerCase() && c === c.toUpperCase(); }
+  function glosaAproximada(texto, dic, indice, tr, td) {
+    tr = tr || idem; td = td || idem;
+    if (dic) dic._td = td;
+    var unidades = [], exprs = indice ? acharExpressoes(texto, indice) : [];
+    exprs.forEach(function (m) {
+      var e = m.expressao;
+      unidades.push([m.inicio, m.fim, e.literal || e.expressao,
+                     { grego: texto.slice(m.inicio, m.fim), verbete: null, expressao: e }]);
+    });
+    var ocupado = exprs.map(function (m) { return [m.inicio, m.fim]; });
+    var fimExpr = exprs.map(function (m) { return m.fim; });
+    var regente = null;
+    var L = dic ? (LINGUAS[dic.idioma || "pt"] || null) : null, morf = L !== null;
+    var infos = new Map(), r;
+    palavrasComPosicao(texto).forEach(function (p) {
+      var ini = p[0], fim = p[1], palavra = p[2];
+      if (ocupado.some(function (o) { return o[0] <= ini && ini < o[1]; })) return;
+      if (fimExpr.some(function (f) { return f <= ini; })) {
+        fimExpr = fimExpr.filter(function (f) { return f > ini; });
+        regente = null;
+      }
+      var busca = palavra, prox = texto.slice(fim, fim + 1);
+      if (ELISAO_MARCAS.indexOf(prox) >= 0 && has(ELISOES, palavra.toLowerCase())) {
+        busca = ELISOES[palavra.toLowerCase()];
+        fim += 1;
+      }
+      var v = dic ? dic.glosar(busca) : null;
+      if (!v && morf && dic.flexoes) {
+        var pm = participioMorf(dic, palavra);
+        if (pm[0]) {
+          r = glosaMorf(L, dic, palavra, pm[0], regente, pm[1], aposArtigo(infos, unidades), null, tr, td);
+          regente = r[1]; infos.set(ini, r[2]);
+          unidades.push([ini, fim, r[0], { grego: palavra, verbete: pm[0], expressao: null }]);
+          return;
+        }
+      }
+      if (!v) {
+        unidades.push([ini, fim, ehMaiusculaInicial(palavra) ? transliterar(palavra) : "[" + palavra + "]",
+                       { grego: palavra, verbete: null, expressao: null }]);
+        regente = null;
+        return;
+      }
+      if (morf) {
+        r = glosaMorf(L, dic, palavra, v, regente, null, aposArtigo(infos, unidades),
+                      conjuncaoAntes(texto, unidades, ini), tr, td);
+        infos.set(ini, r[2]);
+      } else r = glosaFlexionada(dic, palavra, v, regente, tr, td);
+      regente = r[1];
+      unidades.push([ini, fim, r[0], { grego: palavra, verbete: v, expressao: null }]);
+    });
+    if (morf) unidades = concordar(L, texto, unidades, infos);
+    unidades.sort(function (a, b) { return a[0] - b[0]; });
+    var seg = [], pos = 0;
+    unidades.forEach(function (u) {
+      if (u[0] > pos) {
+        var entre = texto.slice(pos, u[0]);
+        if (!u[2]) entre = entre.replace(/ +$/, "");
+        else if (seg.length && seg[seg.length - 1][0] === "" &&
+                 (seg.length < 2 || /[ \n]$/.test(seg[seg.length - 2][0]) ||
+                  !seg.map(function (s) { return s[0]; }).join(""))) entre = entre.replace(/^ +/, "");
+        seg.push([entre, null]);
+      }
+      seg.push([u[2], u[3]]);
+      pos = u[1];
+    });
+    if (pos < texto.length) seg.push([texto.slice(pos), null]);
+    return contrairGlosa(seg, tr, dic ? dic.idioma : "pt");
+  }
   // aplica as contrações do idioma às glosas das palavras ("de o" -> "do"); igual a contrair_glosa
-  function contrairGlosa(seg, tr) {
+  function contrairGlosa(seg, tr, idioma) {
     var regras = regrasContracao(tr || idem);
     if (!regras.length) return seg;
     seg = seg.map(function (s) { return [s[0], s[1]]; });
+    var pronomes = (idioma || "pt") === "pt" ? CONTRACAO_PRONOME_PT.split("|").map(function (r) {
+      var k = r.indexOf(">");
+      return k >= 0 ? [r.slice(0, k), r.slice(k + 1), false] : [r, "", false];
+    }) : [];
     seg.forEach(function (s, i) {
       if (!s[1] || !s[1].verbete) return;
       var prox = null;
       if (i + 2 < seg.length && seg[i + 1][1] === null && seg[i + 1][0] === " " && seg[i + 2][1]) prox = seg[i + 2][0];
-      // preposição + artigo ("em" + "o" -> "no"): a contração fica na preposição
-      if (s[1].verbete.lema === "ὁ" && i >= 2 && seg[i - 1][1] === null && seg[i - 1][0] === " " &&
+      var lemaS = s[1].verbete.lema;
+      if ((lemaS === "ὁ" || lemaS === "αὐτός") && i >= 2 && seg[i - 1][1] === null && seg[i - 1][0] === " " &&
           seg[i - 2][1] && seg[i - 2][0]) {
-        var junto = seg[i - 2][0] + " " + s[0], achou = null;
-        for (var k = 0; k < regras.length && !achou; k++)
-          if (!/ \*$/.test(regras[k][0]) && regras[k][0] === junto && (!regras[k][2] || (prox && ehVogal(prox[0]))))
-            achou = regras[k];
+        var t2 = seg[i - 2][0], ke = t2.lastIndexOf(" ");
+        var antesP = ke >= 0 ? t2.slice(0, ke) : "", ultima = ke >= 0 ? t2.slice(ke + 1) : t2;
+        var junto = ultima + " " + s[0], lista = lemaS === "ὁ" ? regras : pronomes, achou = null;
+        for (var k = 0; k < lista.length && !achou; k++)
+          if (!/ \*$/.test(lista[k][0]) && lista[k][0] === junto && (!lista[k][2] || (prox && ehVogal(prox[0]))))
+            achou = lista[k];
         if (achou) {
-          seg[i - 2][0] = achou[1]; seg[i - 1][0] = ""; s[0] = "";
+          seg[i - 2][0] = (antesP ? antesP + " " : "") + achou[1]; seg[i - 1][0] = ""; s[0] = "";
           if (/'$/.test(achou[1]) && prox) seg[i + 1][0] = "";
           return;
         }
@@ -922,7 +4153,7 @@
         if (s[0] !== antes) continue;
         if (vogal && !(prox && ehVogal(prox[0]))) continue;
         s[0] = depois;
-        if (/'$/.test(depois) && prox) seg[i + 1][0] = "";  // l' + amour = l'amour
+        if (/'$/.test(depois) && prox) seg[i + 1][0] = "";
         break;
       }
     });
@@ -952,7 +4183,8 @@
     getCloseMatches: getCloseMatches, prepararVerbete: prepararVerbete, ehMeu: ehMeu,
     Dicionario: Dicionario, palavrasComPosicao: palavrasComPosicao, IndiceExpressoes: IndiceExpressoes,
     acharExpressoes: acharExpressoes, filtrarExpressoes: filtrarExpressoes,
-    resumirSignificado: resumirSignificado, glosaAproximada: glosaAproximada,
+    resumirSignificado: resumirSignificado, glosaAproximada: glosaAproximada, contrairGlosa: contrairGlosa,
+    LINGUAS: LINGUAS,
     formaDoQuadro: formaDoQuadro, Flexoes: Flexoes, ROTULO_FLEXAO: ROTULO_FLEXAO,
     chaveFlexao: chaveFlexao, descreverAnalise: descreverAnalise
   };

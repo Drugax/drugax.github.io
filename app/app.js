@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var N = window.PloionNucleo;
-  var VERSAO = "3.1.1";
+  var VERSAO = "3.1.2";
   var IDIOMAS = [["pt", "Português"], ["en", "English"], ["es", "Español"], ["fr", "Français"],
     ["de", "Deutsch"], ["it", "Italiano"], ["ru", "Русский"], ["zh", "中文"], ["ar", "العربية"],
     ["el", "Ελληνικά"], ["ja", "日本語"], ["ko", "한국어"]];
@@ -87,6 +87,7 @@
         if (!trad.dados[s] && en.length && cod !== "pt" && i < en.length) { emIngles = true; return en[i]; }
         return t;
       });
+      if (cod !== "pt") n._sigs_pt = v.significados;  // as marcas "(pass.)", "(subst.)" ficam no português
       delete n.significados_en; delete n.traducao_pendente;
       if (emIngles && cod !== "en") n.em_ingles = true;
     }
