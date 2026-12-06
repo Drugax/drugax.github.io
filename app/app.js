@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var N = window.PloionNucleo;
-  var VERSAO = "3.1.2";
+  var VERSAO = "3.1.3";
   var IDIOMAS = [["pt", "Português"], ["en", "English"], ["es", "Español"], ["fr", "Français"],
     ["de", "Deutsch"], ["it", "Italiano"], ["ru", "Русский"], ["zh", "中文"], ["ar", "العربية"],
     ["el", "Ελληνικά"], ["ja", "日本語"], ["ko", "한국어"]];
@@ -35,7 +35,7 @@
   function lerCfg() {
     var c = {};
     try { c = JSON.parse(localStorage.getItem("ploion_cfg") || "{}"); } catch (e) { c = {}; }
-    var padrao = { idioma: "", tema: "", sigma: true, teclado: true, beta: true, aba: "translit", tam: 22 };
+    var padrao = { idioma: "", tema: "", sigma: true, teclado: true, beta: true, acentos: true, aba: "translit", tam: 22 };
     Object.keys(padrao).forEach(function (k) { if (c[k] === undefined) c[k] = padrao[k]; });
     return c;
   }
@@ -239,8 +239,127 @@
     return acaoOutro(antes, a.outro);
   }
 
+  // ------------------------------------------- barra de acentos pelos números
+  /* Ao digitar uma vogal (ou ρ) num teclado de computador, aparece acima dela uma
+     barrinha com os sinais numerados (1 suave, 2 áspero, 3 agudo, 4 grave,
+     5 circunflexo, 6 iota subscrito, 7 diérese). As teclas 1–7 (linha de cima ou
+     teclado numérico) ligam/desligam o sinal; Shift + número escreve o número; Esc
+     fecha. Ela some ao passar para outra letra, dar espaço ou apagar, e volta ao
+     chegar na letra com as setas ou com um clique. */
+  var barra = null, barraVisivel = false, barraJob = 0, barraPendente = false;
+  var temMouse = window.matchMedia ? window.matchMedia("(hover: hover) and (pointer: fine)") : { matches: true };
+  var TECLAS_NEUTRAS = /^(Shift|Control|Alt|AltGraph|Meta|CapsLock|NumLock|OS|Fn|Hyper|Super|Dead|Unidentified|Process)$/;
+  var TECLAS_QUE_FECHAM = /^(Backspace|Delete|Enter|Tab|Escape|PageUp|PageDown| )$/;
+  var TECLAS_NAVEGAR = /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End)$/;
+  function montarBarra() {
+    barra = document.createElement("div");
+    barra.className = "barra-acentos";
+    barra.setAttribute("aria-hidden", "true");
+    N.BARRA_ACENTOS.forEach(function (m, i) {
+      var b = document.createElement("button");
+      b.type = "button"; b.tabIndex = -1;
+      b.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="s">◌' + m + '</span>';
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); });  // o texto não perde o foco
+      b.addEventListener("click", function () { alternarBarra(i + 1); });
+      barra.appendChild(b);
+    });
+    document.body.appendChild(barra);
+  }
+  function esconderBarra() {
+    clearTimeout(barraJob); barraPendente = false;
+    if (barra && barraVisivel) barra.classList.remove("visivel");
+    barraVisivel = false;
+  }
+  function agendarBarra() { clearTimeout(barraJob); barraPendente = true; barraJob = setTimeout(atualizarBarra, 0); }
+  // posição de um trecho do texto (ini..fim) na tela, com um espelho invisível do textarea
+  var espelho = null;
+  function caixaDoTrecho(ini, fim) {
+    var cs = getComputedStyle(ta);
+    if (!espelho) { espelho = document.createElement("div"); document.body.appendChild(espelho); }
+    ["fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing", "lineHeight", "textTransform",
+     "wordSpacing", "textIndent", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
+     "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "boxSizing",
+     "tabSize", "direction"].forEach(function (k) { espelho.style[k] = cs[k]; });
+    var st = espelho.style;
+    st.position = "absolute"; st.visibility = "hidden"; st.top = "0"; st.left = "-9999px";
+    st.whiteSpace = "pre-wrap"; st.overflowWrap = "break-word"; st.wordWrap = "break-word";
+    st.borderStyle = "solid"; st.overflow = "hidden";
+    st.width = ta.offsetWidth + "px"; st.height = "auto";
+    espelho.textContent = ta.value.slice(0, ini);
+    var marca = document.createElement("span");
+    marca.textContent = ta.value.slice(ini, fim) || ".";
+    espelho.appendChild(marca);
+    espelho.appendChild(document.createTextNode(ta.value.slice(fim) || " "));
+    var r = ta.getBoundingClientRect();
+    return { x: r.left + marca.offsetLeft - ta.scrollLeft, y: r.top + marca.offsetTop - ta.scrollTop,
+             w: marca.offsetWidth, h: marca.offsetHeight, caixa: r };
+  }
+  function atualizarBarra() {
+    clearTimeout(barraJob); barraPendente = false;
+    if (!cfg.acentos || document.activeElement !== ta || ta.selectionStart !== ta.selectionEnd) { esconderBarra(); return; }
+    var fim = ta.selectionStart, seg = N.ultimoGrafema(ta.value.slice(0, fim)), est = N.estadoBarra(seg);
+    if (!est) { esconderBarra(); return; }
+    if (!barra) montarBarra();
+    Array.prototype.forEach.call(barra.children, function (b, i) {
+      b.classList.toggle("ligado", est[i][0]);
+      b.classList.toggle("impossivel", !est[i][1]);
+    });
+    var p = caixaDoTrecho(fim - seg.length, fim);
+    if (p.y + p.h < p.caixa.top || p.y > p.caixa.bottom) { esconderBarra(); return; }  // letra fora da vista
+    barra.classList.add("visivel");
+    var lb = barra.offsetWidth, ab = barra.offsetHeight;
+    var x = Math.max(4, Math.min(p.x + p.w / 2 - lb / 2, window.innerWidth - lb - 4));
+    var y = p.y - ab - 3;
+    if (y < 4) y = p.y + p.h + 3;  // sem espaço em cima: embaixo da letra
+    barra.style.left = Math.round(x) + "px"; barra.style.top = Math.round(y) + "px";
+    barraVisivel = true;
+  }
+  function alternarBarra(n) {
+    var fim = ta.selectionStart, seg = N.ultimoGrafema(ta.value.slice(0, fim));
+    var novo = N.alternarNaBarra(seg, n);
+    if (novo === null) return;
+    executar(function (a) { return a.slice(0, a.length - seg.length) + novo; });
+    atualizarBarra();
+  }
+  function numeroDaTecla(e) {
+    var m = /^(Digit|Numpad)([1-7])$/.exec(e.code || "");
+    if (m) return m[1] === "Numpad" && !/^\d$/.test(e.key) ? 0 : +m[2];  // numérico sem NumLock: setas
+    return /^[1-7]$/.test(e.key) ? +e.key : 0;
+  }
+  // devolve true se a tecla foi usada pela barra
+  function teclaNaBarra(e) {
+    if (barraPendente) atualizarBarra();  // a letra anterior acabou de entrar (digitação rápida)
+    if (!barraVisivel || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return false;
+    var n = numeroDaTecla(e);
+    if (n) {
+      e.preventDefault();
+      if (e.shiftKey) {  // Shift + número: escreve o número
+        esconderBarra();
+        executar(function (a) { return acaoOutro(a, String(n)); });
+      } else alternarBarra(n);
+      return true;
+    }
+    if (e.key === "Escape") { e.preventDefault(); esconderBarra(); return true; }
+    return false;
+  }
+  function barraDepoisDaTecla(e) {
+    if (TECLAS_NEUTRAS.test(e.key)) return;  // Shift sozinho não mexe na barra
+    if (TECLAS_QUE_FECHAM.test(e.key) || e.ctrlKey || e.metaKey) { esconderBarra(); return; }
+    if (temMouse.matches && (e.key.length === 1 || TECLAS_NAVEGAR.test(e.key) || Array.from(e.key).length === 1)) agendarBarra();
+    else esconderBarra();
+  }
+  ta.addEventListener("pointerup", function (e) { if (e.pointerType === "mouse") agendarBarra(); });
+  ta.addEventListener("blur", esconderBarra);
+  document.addEventListener("pointerdown", function (e) {
+    if (barraVisivel && e.target !== ta && !(barra && barra.contains(e.target))) esconderBarra();
+  }, true);
+  ta.addEventListener("scroll", esconderBarra);
+  window.addEventListener("resize", esconderBarra);
+
   // teclado físico (computador): troca a tecla antes de ela entrar no texto
   ta.addEventListener("keydown", function (e) {
+    if (teclaNaBarra(e)) return;
+    barraDepoisDaTecla(e);
     if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.isComposing && cfg.sigma) {
       e.preventDefault(); executar(function (a) { return acaoOutro(a, "\n"); }); return;
     }
@@ -291,13 +410,32 @@
     b.addEventListener("click", function (e) { e.preventDefault(); });
     return b;
   }
+  // tecla do teclado físico no canto da tecla virtual (a, q, :, / 3...), discreta,
+  // para quem usa o teclado virtual ir aprendendo o teclado real; só com mouse/teclado
+  var BETA_INV = {}, BETA_DIAC_INV = {};
+  Object.keys(N.BETA_LETRAS).forEach(function (k) { BETA_INV[N.BETA_LETRAS[k]] = k; });
+  BETA_INV["ς"] = "s"; BETA_INV["·"] = ":"; BETA_INV["’"] = "'"; BETA_INV[";"] = ";";
+  Object.keys(N.BETA_DIAC).forEach(function (k) { BETA_DIAC_INV[N.BETA_DIAC[k]] = k; });
+  function canto(b, texto) {
+    if (!texto || !temMouse.matches) return b;
+    var c = document.createElement("span");
+    c.className = "canto"; c.textContent = texto;
+    b.appendChild(c);
+    return b;
+  }
+  function cantoLetra(l) { return cfg.beta ? BETA_INV[l] || "" : ""; }
+  function cantoDiac(m) {
+    var p = cfg.beta && BETA_DIAC_INV[m] ? [BETA_DIAC_INV[m]] : [], i = N.BARRA_ACENTOS.indexOf(m);
+    if (cfg.acentos && i >= 0) p.push(String(i + 1));
+    return p.join(" ");
+  }
   function fila(itens) { var f = document.createElement("div"); f.className = "fila"; itens.forEach(function (i) { f.appendChild(i); }); return f; }
   function desenharTeclado() {
     var k = $("teclado"); k.textContent = "";
     k.appendChild(fila(DIACS.map(function (m) {
-      return tecla(("◌" + m).normalize("NFC"), "diac", function () {
+      return canto(tecla(("◌" + m).normalize("NFC"), "diac", function () {
         executar(function (a) { return acaoMarcas(a, [m]); });
-      }, _(NOME_DIAC[m]));
+      }, _(NOME_DIAC[m])), cantoDiac(m));
     })));
     FILAS.forEach(function (linha) {
       k.appendChild(fila(linha.map(function (l) {
@@ -308,13 +446,13 @@
         }, _("Próxima letra maiúscula"));
         if (l === "⌫") return tecla("⌫", "esp", apagar);
         var mostra = shift && l !== "ς" ? l.toUpperCase() : l;
-        return tecla(mostra, "", function () { digitarLetra(l === "ς" && shift ? "σ" : l); });
+        return canto(tecla(mostra, "", function () { digitarLetra(l === "ς" && shift ? "σ" : l); }), cantoLetra(l));
       })));
     });
     k.appendChild(fila([
-      tecla(";", "", function () { executar(function (a) { return acaoOutro(a, ";"); }); }),
-      tecla("·", "", function () { executar(function (a) { return acaoOutro(a, "·"); }); }),
-      tecla("’", "", function () { executar(function (a) { return acaoOutro(a, "’"); }); }),
+      canto(tecla(";", "", function () { executar(function (a) { return acaoOutro(a, ";"); }); }), cantoLetra(";")),
+      canto(tecla("·", "", function () { executar(function (a) { return acaoOutro(a, "·"); }); }), cantoLetra("·")),
+      canto(tecla("’", "", function () { executar(function (a) { return acaoOutro(a, "’"); }); }), cantoLetra("’")),
       tecla(",", "", function () { executar(function (a) { return acaoOutro(a, ","); }); }),
       tecla(_("espaço"), "barra", function () { executar(function (a) { return acaoOutro(a, " "); }); }),
       tecla(".", "", function () { executar(function (a) { return acaoOutro(a, "."); }); }),
@@ -629,8 +767,10 @@
     c.onchange = function () { cfg[chave] = c.checked; salvarCfg(); if (depois) depois(); };
   }
   ligar("op-teclado", "teclado", aplicarModoTeclado);
-  ligar("op-beta", "beta");
+  ligar("op-beta", "beta", desenharTeclado);
   ligar("op-sigma", "sigma");
+  ligar("op-acentos", "acentos", function () { esconderBarra(); desenharTeclado(); });
+  if (temMouse.addEventListener) temMouse.addEventListener("change", desenharTeclado);
   $("op-escuro").checked = cfg.tema === "escuro";
   $("op-escuro").onchange = function () { cfg.tema = this.checked ? "escuro" : "claro"; salvarCfg(); aplicarTema(); };
   function aplicarTema() {

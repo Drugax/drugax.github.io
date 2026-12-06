@@ -190,3 +190,22 @@ dialog::backdrop { background: rgba(10,20,32,.55); }
 
 /* forma flexionada consultada (ἐποίησεν -> ποιέω) */
 #verbete .consultada { background: var(--diac); border-left: 3px solid var(--ouro); border-radius: 6px; padding: .35em .6em; margin: .5em 0; }
+
+/* barra de acentos pelos números (aparece acima da vogal recém-digitada) */
+.barra-acentos { position: fixed; z-index: 50; display: none; gap: 2px; padding: 2px; border-radius: 7px;
+  background: var(--linha); box-shadow: 0 2px 8px rgba(0,0,0,.18); user-select: none; }
+.barra-acentos.visivel { display: flex; }
+.barra-acentos button { display: flex; align-items: baseline; gap: 2px; border: 0; border-radius: 5px; padding: 1px 6px 2px;
+  background: var(--tecla); color: var(--tecla-txt); cursor: pointer; font: inherit; line-height: 1.2; }
+.barra-acentos .n { font: 700 11px var(--sans); color: var(--ouro-esc); }
+.barra-acentos .s { font: 18px var(--grego); }
+.barra-acentos button.ligado { background: #b4b4b4; }
+[data-tema="escuro"] .barra-acentos button.ligado { background: #5d6673; }
+.barra-acentos button.impossivel { opacity: .3; cursor: default; }
+
+/* tecla do teclado físico no canto da tecla virtual */
+.tecla { position: relative; }
+.tecla .canto { position: absolute; top: 2px; right: 4px; font: 600 10px/1 var(--sans); color: var(--suave);
+  opacity: .75; pointer-events: none; }
+.tecla.diac .canto { font-size: 9px; }
+.tecla.ligada .canto, .tecla.travada .canto { color: #1b1b1b; }

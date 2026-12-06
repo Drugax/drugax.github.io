@@ -83,6 +83,27 @@
     return cs.slice(j - 1).join("");
   }
 
+  /* Barra de acentos pelos números (igual a estado_barra e alternar_na_barra do
+     ploion.py): 1 suave, 2 áspero, 3 agudo, 4 grave, 5 circunflexo, 6 iota subscrito,
+     7 diérese. estadoBarra devolve 7 pares [ligado, possivel] ou null. */
+  var BARRA_ACENTOS = [SUAVE, ASPERO, AGUDO, GRAVE, CIRC, IOTA_SUB, DIERESE];
+  function estadoBarra(seg) {
+    if (!seg) return null;
+    var d = decompor(seg);
+    if (!LETRAS_GREGAS.has(d.base)) return null;
+    var itens = BARRA_ACENTOS.map(function (m) {
+      var ligado = d.marcas.has(m);
+      return [ligado, ligado || !compor(d.base, alternar(d.marcas, m)).erro];
+    });
+    return itens.some(function (x) { return x[1]; }) ? itens : null;
+  }
+  function alternarNaBarra(seg, numero) {
+    var est = estadoBarra(seg);
+    if (!est || !(numero >= 1 && numero <= BARRA_ACENTOS.length) || !est[numero - 1][1]) return null;
+    var d = decompor(seg), r = compor(d.base, alternar(d.marcas, BARRA_ACENTOS[numero - 1]));
+    return r.erro ? null : r.texto;
+  }
+
   var RE_SIGMA = /(?<=[\p{L}\p{N}_])σ(?![\p{L}\p{N}_])/gu;
   function aplicarSigmaFinal(t) { return t.replace(RE_SIGMA, "ς"); }
 
@@ -3791,7 +3812,9 @@
       info.so_plural = tipo === "nome" && !!L.so_plural(cabeca);
       info.gen_gr = a ? pg(a, "genero_certo") : null;
       info.sem_analise = a === null;
-      if (tipo === "nome" && info.plural) novoNucleo = L.plural(novoNucleo);
+      // Ἀθῆναι, Δελφοί: o lema já é plural ("Atenas"); não pôr no plural de novo
+      var lemaPlural = /(^|[ ,])(οἱ|αἱ|τά)$/.test(v.gram || "");
+      if (tipo === "nome" && info.plural && !lemaPlural) novoNucleo = L.plural(novoNucleo);
       if (novoNucleo !== nucleo && saida.indexOf(nucleo) >= 0) {
         var p0 = saida.indexOf(nucleo);
         saida = saida.slice(0, p0) + novoNucleo + saida.slice(p0 + nucleo.length);
@@ -4171,6 +4194,7 @@
   }
 
   var nucleo = {
+    BARRA_ACENTOS: BARRA_ACENTOS, estadoBarra: estadoBarra, alternarNaBarra: alternarNaBarra,
     SUAVE: SUAVE, ASPERO: ASPERO, AGUDO: AGUDO, GRAVE: GRAVE, CIRC: CIRC, IOTA_SUB: IOTA_SUB,
     DIERESE: DIERESE, MACRON: MACRON, BRAQUIA: BRAQUIA, ORDEM: ORDEM, QUANTIDADE: QUANTIDADE,
     BETA_LETRAS: BETA_LETRAS, BETA_DIAC: BETA_DIAC, BETA_PONTUACAO: BETA_PONTUACAO,

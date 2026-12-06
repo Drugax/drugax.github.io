@@ -1,6 +1,6 @@
 /* Ploion — service worker: guarda o app no aparelho para funcionar sem internet.
    A versão muda sozinha quando qualquer arquivo muda (gerada por montar_sw.py). */
-var VERSAO = "ploion-47a8311c21";
+var VERSAO = "ploion-440713ebec";
 var ARQUIVOS = [
   "./",
   "app.js",
@@ -34,6 +34,7 @@ var ARQUIVOS = [
   "icones/limpar.png",
   "icones/maskable-512.png",
   "icones/navio.png",
+  "icones/numeros.png",
   "icones/pix_qrcode.png",
   "icones/quadro.png",
   "icones/sigma.png",
