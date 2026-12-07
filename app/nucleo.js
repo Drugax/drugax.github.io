@@ -581,7 +581,11 @@
         return mesmos[i];
       }
     var kf = chaveFlexao(p);  // grave no lugar do agudo (ὃς -> ὅς), maiúscula, mácron
-    for (i = 0; i < mesmos.length; i++) if (chaveFlexao(mesmos[i].lema) === kf) return mesmos[i];
+    var p0 = p.charAt(0), pMin = p0 !== p0.toUpperCase();  // nome próprio não vale para palavra minúscula
+    for (i = 0; i < mesmos.length; i++) {
+      var l0 = mesmos[i].lema.charAt(0);
+      if (chaveFlexao(mesmos[i].lema) === kf && !(l0 !== l0.toLowerCase() && pMin)) return mesmos[i];
+    }
     for (i = 0; i < formas.length; i++) {
       var fs = formas[i].formas || [];
       if (fs.indexOf(p) >= 0 || fs.indexOf(p.toLowerCase()) >= 0) return formas[i];
@@ -813,7 +817,7 @@
     var analises = ids.filter(function (i) { return i >= 0 && i < an.length; })
       .map(function (i) { return an[i].split(/\s+/).filter(Boolean); });
     analises = semDuais(analises);
-    if (!analises.length) return [null, null];
+    if (!analises.length) return [casoNomeProprio(p, v, this._td || idem), null];
     var casos = new Set(), ok = true;
     analises.forEach(function (a) {
       if (!ok) return;
@@ -825,6 +829,15 @@
     var voz = analises.every(function (a) { return a.indexOf("passive") >= 0 || a.indexOf("mediopassive") >= 0; }) ? "passiva" : null;
     return [caso, voz];
   };
+  // caso de um nome próprio pela posição na lista de formas (genitivo, dativo, acusativo, vocativo)
+  function casoNomeProprio(palavra, v, td) {
+    td = td || idem;
+    if (!v || ["nome próprio", td("nome próprio")].indexOf(v.classe || "") < 0) return null;
+    var formas = (v.formas || []).map(nfc), p = nfc(nfd(palavra).split(GRAVE).join(AGUDO));
+    var vezes = formas.filter(function (f) { return f === p; }).length;
+    if (formas.length < 3 || formas.length > 4 || vezes !== 1) return null;
+    return PYM._CASOS_FORMAS_NOME[formas.indexOf(p)];
+  }
   function tipoGlosa(v, td) {
     var classe = v.classe || "", tipos = [["nome", "substantivo"], ["nome", "nome próprio"], ["pronome", "pronome"],
       ["artigo", "artigo"], ["prep", "preposição"], ["verbo", "verbo"]];
@@ -852,6 +865,7 @@
     if (tipo === "artigo" && v.lema === "ὁ" && ARTIGO_FORMAS.hasOwnProperty(forma))
       glosa = tr(ARTIGOS_GLOSA[ARTIGO_FORMAS[forma]]);
     if (tipo !== "nome" && tipo !== "pronome" && tipo !== "artigo") return [glosa, tipo === null ? regente : null];
+    if (POSSESSIVOS_GR.indexOf(v.lema) >= 0) return [glosa, regente];
     if (tipo === "pronome" && v.lema === "αὐτός" && (regente === null || regente === "prep") &&
         AUTOS_FORMAS.hasOwnProperty(forma)) {
       var af = AUTOS_FORMAS[forma];
@@ -888,7 +902,7 @@
     }
     return v;
   }
-  var PYD = pyReviver({"mod":{"CONTRACAO_PRONOME_PT":"de ele>dele|de ela>dela|de eles>deles|de elas>delas|em ele>nele|em ela>nela|em eles>neles|em elas>nelas","_PT_PESSOAS":[[1,false],[2,false],[3,false],[1,true],[2,true],[3,true]],"_PT_REFLEXIVO":["me","te","se","nos","vos","se"],"_PT_TERM":{"ar":{"pres":["o","as","a","amos","ais","am"],"impf":["ava","avas","ava","ávamos","áveis","avam"],"perf":["ei","aste","ou","amos","astes","aram"],"subj":["e","es","e","emos","eis","em"],"simp":["asse","asses","asse","ássemos","ásseis","assem"],"ger":"ando","part":"ado","imp2":"ai"},"er":{"pres":["o","es","e","emos","eis","em"],"impf":["ia","ias","ia","íamos","íeis","iam"],"perf":["i","este","eu","emos","estes","eram"],"subj":["a","as","a","amos","ais","am"],"simp":["esse","esses","esse","êssemos","êsseis","essem"],"ger":"endo","part":"ido","imp2":"ei"},"ir":{"pres":["o","es","e","imos","is","em"],"impf":["ia","ias","ia","íamos","íeis","iam"],"perf":["i","iste","iu","imos","istes","iram"],"subj":["a","as","a","amos","ais","am"],"simp":["isse","isses","isse","íssemos","ísseis","issem"],"ger":"indo","part":"ido","imp2":"i"}},"_PT_FUT":["ei","ás","á","emos","eis","ão"],"_PT_COND":["ia","ias","ia","íamos","íeis","iam"],"_PT_IRREG":{"ser":{"pres":"sou és é somos sois são","impf":"era eras era éramos éreis eram","perf":"fui foste foi fomos fostes foram","subj":"seja sejas seja sejamos sejais sejam","simp":"fosse fosses fosse fôssemos fôsseis fossem","ger":"sendo","part":"sido","imp":"sê sede"},"estar":{"pres":"estou estás está estamos estais estão","perf":"estive estiveste esteve estivemos estivestes estiveram","subj":"esteja estejas esteja estejamos estejais estejam","simp":"estivesse estivesses estivesse estivéssemos estivésseis estivessem","imp":"está estai"},"ter":{"pres":"tenho tens tem temos tendes têm","impf":"tinha tinhas tinha tínhamos tínheis tinham","perf":"tive tiveste teve tivemos tivestes tiveram","subj":"tenha tenhas tenha tenhamos tenhais tenham","simp":"tivesse tivesses tivesse tivéssemos tivésseis tivessem","imp":"tem tende"},"haver":{"pres":"hei hás há havemos haveis hão","perf":"houve houveste houve houvemos houvestes houveram","subj":"haja hajas haja hajamos hajais hajam","simp":"houvesse houvesses houvesse houvéssemos houvésseis houvessem"},"ir":{"pres":"vou vais vai vamos ides vão","impf":"ia ias ia íamos íeis iam","perf":"fui foste foi fomos fostes foram","subj":"vá vás vá vamos vades vão","simp":"fosse fosses fosse fôssemos fôsseis fossem","imp":"vai ide"},"vir":{"pres":"venho vens vem vimos vindes vêm","impf":"vinha vinhas vinha vínhamos vínheis vinham","perf":"vim vieste veio viemos viestes vieram","subj":"venha venhas venha venhamos venhais venham","simp":"viesse viesses viesse viéssemos viésseis viessem","ger":"vindo","part":"vindo","imp":"vem vinde"},"fazer":{"pres":"faço fazes faz fazemos fazeis fazem","perf":"fiz fizeste fez fizemos fizestes fizeram","subj":"faça faças faça façamos façais façam","simp":"fizesse fizesses fizesse fizéssemos fizésseis fizessem","fut":"far","part":"feito","imp":"faze fazei"},"dizer":{"pres":"digo dizes diz dizemos dizeis dizem","perf":"disse disseste disse dissemos dissestes disseram","subj":"diga digas diga digamos digais digam","simp":"dissesse dissesses dissesse disséssemos dissésseis dissessem","fut":"dir","part":"dito","imp":"dize dizei"},"trazer":{"pres":"trago trazes traz trazemos trazeis trazem","perf":"trouxe trouxeste trouxe trouxemos trouxestes trouxeram","subj":"traga tragas traga tragamos tragais tragam","simp":"trouxesse trouxesses trouxesse trouxéssemos trouxésseis trouxessem","fut":"trar","imp":"traze trazei"},"ver":{"pres":"vejo vês vê vemos vedes veem","perf":"vi viste viu vimos vistes viram","subj":"veja vejas veja vejamos vejais vejam","simp":"visse visses visse víssemos vísseis vissem","part":"visto","imp":"vê vede"},"dar":{"pres":"dou dás dá damos dais dão","perf":"dei deste deu demos destes deram","subj":"dê dês dê demos deis deem","simp":"desse desses desse déssemos désseis dessem","imp":"dá dai"},"saber":{"pres":"sei sabes sabe sabemos sabeis sabem","perf":"soube soubeste soube soubemos soubestes souberam","subj":"saiba saibas saiba saibamos saibais saibam","simp":"soubesse soubesses soubesse soubéssemos soubésseis soubessem"},"poder":{"pres":"posso podes pode podemos podeis podem","perf":"pude pudeste pôde pudemos pudestes puderam","subj":"possa possas possa possamos possais possam","simp":"pudesse pudesses pudesse pudéssemos pudésseis pudessem"},"querer":{"pres":"quero queres quer queremos quereis querem","perf":"quis quiseste quis quisemos quisestes quiseram","subj":"queira queiras queira queiramos queirais queiram","simp":"quisesse quisesses quisesse quiséssemos quisésseis quisessem"},"pôr":{"pres":"ponho pões põe pomos pondes põem","impf":"punha punhas punha púnhamos púnheis punham","perf":"pus puseste pôs pusemos pusestes puseram","subj":"ponha ponhas ponha ponhamos ponhais ponham","simp":"pusesse pusesses pusesse puséssemos pusésseis pusessem","fut":"por","ger":"pondo","part":"posto","imp":"põe ponde"},"ler":{"pres":"leio lês lê lemos ledes leem","subj":"leia leias leia leiamos leiais leiam","imp":"lê lede"},"crer":{"pres":"creio crês crê cremos credes creem","subj":"creia creias creia creiamos creiais creiam","imp":"crê crede"},"caber":{"pres":"caibo cabes cabe cabemos cabeis cabem","perf":"coube coubeste coube coubemos coubestes couberam","subj":"caiba caibas caiba caibamos caibais caibam","simp":"coubesse coubesses coubesse coubéssemos coubésseis coubessem"},"valer":{"pres":"valho vales vale valemos valeis valem","subj":"valha valhas valha valhamos valhais valham"},"perder":{"pres":"perco perdes perde perdemos perdeis perdem","subj":"perca percas perca percamos percais percam"},"pedir":{"pres":"peço pedes pede pedimos pedis pedem","subj":"peça peças peça peçamos peçais peçam"},"medir":{"pres":"meço medes mede medimos medis medem","subj":"meça meças meça meçamos meçais meçam"},"ouvir":{"pres":"ouço ouves ouve ouvimos ouvis ouvem","subj":"ouça ouças ouça ouçamos ouçais ouçam"},"rir":{"pres":"rio ris ri rimos rides riem","subj":"ria rias ria riamos riais riam","perf":"ri riste riu rimos ristes riram","imp":"ri ride"},"odiar":{"pres":"odeio odeias odeia odiamos odiais odeiam","subj":"odeie odeies odeie odiemos odieis odeiem"},"ansiar":{"pres":"anseio anseias anseia ansiamos ansiais anseiam","subj":"anseie anseies anseie ansiemos ansieis anseiem"},"construir":{"pres":"construo constróis constrói construímos construís constroem"},"destruir":{"pres":"destruo destróis destrói destruímos destruís destroem"},"requerer":{"pres":"requeiro requeres requer requeremos requereis requerem","subj":"requeira requeiras requeira requeiramos requeirais requeiram"},"prover":{"pres":"provejo provês provê provemos provedes proveem","subj":"proveja provejas proveja provejamos provejais provejam"},"jazer":{"pres":"jazo jazes jaz jazemos jazeis jazem"},"doer":{"pres":"doo dóis dói doemos doeis doem"},"moer":{"pres":"moo móis mói moemos moeis moem"},"abrir":{"part":"aberto"},"cobrir":{"part":"coberto"},"escrever":{"part":"escrito"},"morrer":{},"nascer":{}},"_PT_COMPOSTOS":{"pôr":null,"ter":["de","con","ob","man","re","abs","entre","sus"],"vir":["con","inter","pro","sobre","ad"],"fazer":["des","satis","re","contra"],"dizer":["pre","contra","bem","mal","des"],"ver":["pre","re","ante","entre"],"ler":["re"],"crer":["des"],"rir":["sor"],"pedir":["des","im","ex"],"trazer":["re"]},"_PT_E_I":["sentir","mentir","seguir","servir","vestir","ferir","preferir","repetir","despir","competir","advertir","divertir","digerir","conseguir","perseguir","prosseguir","investir","sugerir","inserir","conferir","transferir","referir","proferir","aderir","agredir","progredir","prevenir","refletir","ressentir","consentir","pressentir","desmentir","revestir","travestir","inferir","interferir","deferir","diferir","impelir","repelir","expelir","compelir","seguir","gerir","ingerir"],"_PT_O_U":["dormir","cobrir","descobrir","encobrir","recobrir","tossir","engolir"],"_PT_U_O":["subir","fugir","sacudir","consumir","cuspir","acudir","sumir","bulir","escapulir"],"_PT_FEMININOS":{"__set__":["alma","análise","apoteose","arte","atriz","ave","base","canção","carne","catástrofe","chave","cicatriz","cidade","classe","clave","codorniz","colher","cor","corrente","crise","cruz","doença","dor","eclipse","elipse","escravidão","escuridão","espécie","estação","estrela","face","fase","febre","flor","fome","fonte","foz","frase","frente","fé","gente","grade","gratidão","grei","greve","hidra","hoste","hélice","idade","imagem","imperatriz","irmã","lebre","lei","lente","lição","luz","lã","manhã","mansão","matriz","maçã","mente","meretriz","morte","mulher","multidão","mãe","mão","nave","nação","neve","noite","noz","nuvem","opinião","ordem","origem","paixão","parede","paz","pele","perdiz","planície","plebe","ponte","prisão","prole","raiz","razão","rede","região","religião","romã","rã","sebe","sede","semente","serpente","servidão","solidão","sorte","superfície","sé","série","síntese","tarde","tese","tez","torre","tosse","tribo","verdade","vez","viagem","virgem","visão","vontade","voz","árvore"]},"_PT_MASCULINOS":{"__set__":["alemão","algodão","argonauta","aroma","astronauta","atleta","axioma","bastão","caminhão","capitão","carisma","chão","cidadão","cinema","cisma","clima","cometa","coração","cristão","cão","dia","diadema","dilema","diploma","dogma","drama","déspota","emblema","enigma","escorpião","esquema","estigma","estratagema","fantasma","feijão","grão","guia","hipócrita","idioma","idiota","irmão","jesuíta","ladrão","lema","leão","limão","mamão","mapa","monarca","monograma","nauta","panorama","papa","paradigma","patriarca","peão","pirata","planeta","poema","poeta","prisma","problema","profeta","programa","pária","pão","sabão","sintoma","sistema","sótão","telefonema","tema","teorema","tetrarca","trema","trovão","verão","órgão"]},"_PT_INVARIAVEIS":{"__set__":["atlas","bíceps","fênix","lápis","pires","tênis","tórax","vírus","ônibus","ônix"]},"_PT_PREP":{"__set__":["a","ante","ao","aos","após","até","com","como","contra","da","das","de","desde","do","dos","e","em","entre","na","nas","no","nos","ou","para","pela","pelo","perante","por","que","sem","sob","sobre","à","às"]},"_PT_FIXAS":{"__set__":["bem","já","mais","mal","menos","muito","nunca","não","pouco","sempre","tão"]},"_PT_ARTIGOS":{"o":[false,false],"a":[true,false],"os":[false,true],"as":[true,true]},"_PT_COMUNS":["ista","ita","ota","ata","eta","arca","persa","cida","ícola","nauta","ense","ante","ente","inte","crata","grafo","ólogo","jovem","colega","hóspede","cliente","intérprete","mártir","herege","dote"],"_GR_TEMPOS":{"present":"pres","imperfect":"impf","aorist":"aor","perfect":"perf","pluperfect":"mqp","future":"fut","future-perfect":"fut"},"_GR_MODOS":["indicative","subjunctive","optative","imperative","infinitive","participle"],"_GR_PREVERBIOS":["αμφι","αντι","απο","δια","εισ","εκ","εξ","εν","επι","κατα","μετα","παρα","περι","προ","προσ","συν","υπερ","υπο","ανα"],"_GR_DESASPIRA":{"φ":"π","θ":"τ","χ":"κ"},"_GR_TEMATICAS":["ομεθα","ουσιν","ονται","ουμεν","ουμαι","ειται","ομεν","ουσι","ομαι","εσθε","εται","ειτε","ωσιν","εις","ετε","ωσι","ει","ω","η"],"_GR_LEMA_FIM":["ομαι","υμι","ημι","ωμι","αω","εω","οω","ω","ουμαι","ωμαι","μαι"],"_PT_TEMPO_IND":{"pres":"pres","impf":"impf","aor":"perf","perf":"perf","mqp":"mqp","fut":"fut"},"_PT_PART_PASSIVA":{"salvar":"salvo","soltar":"solto","ganhar":"ganho","gastar":"gasto","pagar":"pago","aceitar":"aceito","entregar":"entregue","matar":"morto","prender":"preso","acender":"aceso","eleger":"eleito","imprimir":"impresso","expulsar":"expulso","extinguir":"extinto","morrer":"morto","suspender":"suspenso","benzer":"bento","limpar":"limpo","secar":"seco","fartar":"farto","corromper":"corrupto","submergir":"submerso","inserir":"inserto","omitir":"omisso","salvar-se":"salvo","libertar":"liberto","envolver":"envolto","isentar":"isento","juntar":"junto","enxugar":"enxuto","aceitar-se":"aceito"},"_GR_PARTICIPIOS":[["θεισαισ","θεισ","dative",true,"f"],["ουσαισ","ων","dative",true,"f"],["ουντοσ","ων","genitive",false,"m"],["ουντεσ","ων","nominative",true,"m"],["ουντων","ων","genitive",true,"m"],["ουντασ","ων","accusative",true,"m"],["ουσαισ","ων","dative",true,"f"],["σαντοσ","σασ","genitive",false,"m"],["σαντεσ","σασ","nominative",true,"m"],["σαντων","σασ","genitive",true,"m"],["σαντασ","σασ","accusative",true,"m"],["σασαισ","σασ","dative",true,"f"],["ξαντοσ","ξασ","genitive",false,"m"],["ξαντεσ","ξασ","nominative",true,"m"],["ξαντων","ξασ","genitive",true,"m"],["ξαντασ","ξασ","accusative",true,"m"],["ξασαισ","ξασ","dative",true,"f"],["ψαντοσ","ψασ","genitive",false,"m"],["ψαντεσ","ψασ","nominative",true,"m"],["ψαντων","ψασ","genitive",true,"m"],["ψαντασ","ψασ","accusative",true,"m"],["ψασαισ","ψασ","dative",true,"f"],["θεντοσ","θεισ","genitive",false,"m"],["θεντεσ","θεισ","nominative",true,"m"],["θεντων","θεισ","genitive",true,"m"],["θεντασ","θεισ","accusative",true,"m"],["θεισησ","θεισ","genitive",false,"f"],["θεισαν","θεισ","accusative",false,"f"],["θεισαι","θεισ","nominative",true,"f"],["θεισων","θεισ","genitive",true,"f"],["θεισασ","θεισ","accusative",true,"f"],["θεισιν","θεισ","dative",true,"m"],["κυιαισ","κωσ","dative",true,"f"],["μενοισ","μενοσ","dative",true,"m"],["μενουσ","μενοσ","accusative",true,"m"],["μεναισ","μενοσ","dative",true,"f"],["οντοσ","ων","genitive",false,"m"],["οντεσ","ων","nominative",true,"m"],["οντων","ων","genitive",true,"m"],["οντασ","ων","accusative",true,"m"],["ουσησ","ων","genitive",false,"f"],["ουσαν","ων","accusative",false,"f"],["ουσαι","ων","nominative",true,"f"],["ουσων","ων","genitive",true,"f"],["ουσασ","ων","accusative",true,"f"],["ουσιν","ων","dative",true,"m"],["ουντι","ων","dative",false,"m"],["ουντα","ων","accusative",false,"m"],["ουσησ","ων","genitive",false,"f"],["ουσαν","ων","accusative",false,"f"],["ουσαι","ων","nominative",true,"f"],["ουσων","ων","genitive",true,"f"],["ουσασ","ων","accusative",true,"f"],["ουσιν","ων","dative",true,"m"],["ωντοσ","ων","genitive",false,"m"],["ωντεσ","ων","nominative",true,"m"],["ωντων","ων","genitive",true,"m"],["ωντασ","ων","accusative",true,"m"],["ωσαισ","ων","dative",true,"f"],["σαντι","σασ","dative",false,"m"],["σαντα","σασ","accusative",false,"m"],["σασησ","σασ","genitive",false,"f"],["σασαν","σασ","accusative",false,"f"],["σασαι","σασ","nominative",true,"f"],["σασων","σασ","genitive",true,"f"],["σασασ","σασ","accusative",true,"f"],["σασιν","σασ","dative",true,"m"],["ξαντι","ξασ","dative",false,"m"],["ξαντα","ξασ","accusative",false,"m"],["ξασησ","ξασ","genitive",false,"f"],["ξασαν","ξασ","accusative",false,"f"],["ξασαι","ξασ","nominative",true,"f"],["ξασων","ξασ","genitive",true,"f"],["ξασασ","ξασ","accusative",true,"f"],["ξασιν","ξασ","dative",true,"m"],["ψαντι","ψασ","dative",false,"m"],["ψαντα","ψασ","accusative",false,"m"],["ψασησ","ψασ","genitive",false,"f"],["ψασαν","ψασ","accusative",false,"f"],["ψασαι","ψασ","nominative",true,"f"],["ψασων","ψασ","genitive",true,"f"],["ψασασ","ψασ","accusative",true,"f"],["ψασιν","ψασ","dative",true,"m"],["θεντι","θεισ","dative",false,"m"],["θεντα","θεισ","accusative",false,"m"],["θεισα","θεισ","nominative",false,"f"],["θειση","θεισ","dative",false,"f"],["θεισι","θεισ","dative",true,"m"],["κοτοσ","κωσ","genitive",false,"m"],["κοτεσ","κωσ","nominative",true,"m"],["κοτων","κωσ","genitive",true,"m"],["κοτασ","κωσ","accusative",true,"m"],["κυιασ","κωσ","genitive",false,"f"],["κυιαν","κωσ","accusative",false,"f"],["κυιαι","κωσ","nominative",true,"f"],["κυιων","κωσ","genitive",true,"f"],["κοσιν","κωσ","dative",true,"m"],["μενου","μενοσ","genitive",false,"m"],["μενον","μενοσ","accusative",false,"m"],["μενοι","μενοσ","nominative",true,"m"],["μενων","μενοσ","genitive",true,"m"],["μενησ","μενοσ","genitive",false,"f"],["μενην","μενοσ","accusative",false,"f"],["μεναι","μενοσ","nominative",true,"f"],["μενασ","μενοσ","accusative",true,"f"],["οντι","ων","dative",false,"m"],["οντα","ων","accusative",false,"m"],["ουσα","ων","nominative",false,"f"],["ουση","ων","dative",false,"f"],["ουσι","ων","dative",true,"m"],["ουσα","ων","nominative",false,"f"],["ουση","ων","dative",false,"f"],["ουσι","ων","dative",true,"m"],["ωντι","ων","dative",false,"m"],["ωντα","ων","accusative",false,"m"],["ωσησ","ων","genitive",false,"f"],["ωσαν","ων","accusative",false,"f"],["ωσαι","ων","nominative",true,"f"],["ωσων","ων","genitive",true,"f"],["ωσασ","ων","accusative",true,"f"],["ωσιν","ων","dative",true,"m"],["σασα","σασ","nominative",false,"f"],["σαση","σασ","dative",false,"f"],["σασι","σασ","dative",true,"m"],["ξασα","ξασ","nominative",false,"f"],["ξαση","ξασ","dative",false,"f"],["ξασι","ξασ","dative",true,"m"],["ψασα","ψασ","nominative",false,"f"],["ψαση","ψασ","dative",false,"f"],["ψασι","ψασ","dative",true,"m"],["κοτι","κωσ","dative",false,"m"],["κοτα","κωσ","accusative",false,"m"],["κυια","κωσ","nominative",false,"f"],["κοσι","κωσ","dative",true,"m"],["μενω","μενοσ","dative",false,"m"],["μενη","μενοσ","nominative",false,"f"],["ωσα","ων","nominative",false,"f"],["ωση","ων","dative",false,"f"],["ωσι","ων","dative",true,"m"]],"_PT_ANTEPOSTOS":{"__set__":["algum","alguns","ambos","antiga","antigas","antigo","antigos","aquele","aqueles","bela","belas","belo","belos","boa","boas","bom","bons","breve","breves","cada","cadas","certa","certas","certo","certos","demais","esse","esses","este","estes","grande","grandes","justa","justas","justo","justos","longa","longas","longo","longos","mau","maus","meia","meias","mera","meras","mero","meros","mesma","mesmas","mesmo","mesmos","meu","meus","muita","muitas","muito","muitos","má","más","nenhum","nenhuns","nossa","nossas","nosso","nossos","nova","novas","novo","novos","outra","outras","outro","outros","pequena","pequenas","pequeno","pequenos","plena","plenas","pleno","plenos","pobre","pobres","pouca","poucas","pouco","poucos","primeira","primeiras","primeiro","primeiros","própria","próprias","próprio","próprios","qualquer","qualqueres","quanta","quantas","quanto","quantos","santa","santas","santo","santos","segunda","segundas","segundo","segundos","seia","seias","seu","seus","suma","sumas","sumo","sumos","tais","tal","tanta","tantas","tanto","tantos","teia","teias","terceira","terceiras","terceiro","terceiros","teu","teus","toda","todas","todo","todos","velha","velhas","velho","velhos","vossa","vossas","vosso","vossos","vária","várias","vário","vários","última","últimas","último","últimos","única","únicas","único","únicos"]},"_ES_TERM":{"ar":{"pres":"o as a amos áis an","impf":"aba abas aba ábamos abais aban","perf":"é aste ó amos asteis aron","subj":"e es e emos éis en","ger":"ando","part":"ado","imp2":"ad"},"er":{"pres":"o es e emos éis en","impf":"ía ías ía íamos íais ían","perf":"í iste ió imos isteis ieron","subj":"a as a amos áis an","ger":"iendo","part":"ido","imp2":"ed"},"ir":{"pres":"o es e imos ís en","impf":"ía ías ía íamos íais ían","perf":"í iste ió imos isteis ieron","subj":"a as a amos áis an","ger":"iendo","part":"ido","imp2":"id"}},"_ES_FUT":"é ás á emos éis án","_ES_COND":"ía ías ía íamos íais ían","_ES_IRREG":{"ser":{"pres":"soy eres es somos sois son","impf":"era eras era éramos erais eran","perf":"fui fuiste fue fuimos fuisteis fueron","subj":"sea seas sea seamos seáis sean","imp":"sé sed","part":"sido","ger":"siendo"},"estar":{"pres":"estoy estás está estamos estáis están","perf":"estuve estuviste estuvo estuvimos estuvisteis estuvieron","subj":"esté estés esté estemos estéis estén","imp":"está estad"},"ir":{"pres":"voy vas va vamos vais van","impf":"iba ibas iba íbamos ibais iban","perf":"fui fuiste fue fuimos fuisteis fueron","subj":"vaya vayas vaya vayamos vayáis vayan","imp":"ve id","ger":"yendo"},"haber":{"pres":"he has ha hemos habéis han","perf":"hube hubiste hubo hubimos hubisteis hubieron","subj":"haya hayas haya hayamos hayáis hayan","fut":"habr"},"tener":{"pres":"tengo tienes tiene tenemos tenéis tienen","perf":"tuve tuviste tuvo tuvimos tuvisteis tuvieron","subj":"tenga tengas tenga tengamos tengáis tengan","fut":"tendr","imp":"ten tened"},"hacer":{"pres":"hago haces hace hacemos hacéis hacen","perf":"hice hiciste hizo hicimos hicisteis hicieron","subj":"haga hagas haga hagamos hagáis hagan","fut":"har","part":"hecho","imp":"haz haced"},"decir":{"pres":"digo dices dice decimos decís dicen","perf":"dije dijiste dijo dijimos dijisteis dijeron","subj":"diga digas diga digamos digáis digan","fut":"dir","part":"dicho","ger":"diciendo","imp":"di decid"},"venir":{"pres":"vengo vienes viene venimos venís vienen","perf":"vine viniste vino vinimos vinisteis vinieron","subj":"venga vengas venga vengamos vengáis vengan","fut":"vendr","ger":"viniendo","imp":"ven venid"},"poder":{"pres":"puedo puedes puede podemos podéis pueden","perf":"pude pudiste pudo pudimos pudisteis pudieron","subj":"pueda puedas pueda podamos podáis puedan","fut":"podr","ger":"pudiendo"},"querer":{"pres":"quiero quieres quiere queremos queréis quieren","perf":"quise quisiste quiso quisimos quisisteis quisieron","subj":"quiera quieras quiera queramos queráis quieran","fut":"querr"},"saber":{"pres":"sé sabes sabe sabemos sabéis saben","perf":"supe supiste supo supimos supisteis supieron","subj":"sepa sepas sepa sepamos sepáis sepan","fut":"sabr"},"poner":{"pres":"pongo pones pone ponemos ponéis ponen","perf":"puse pusiste puso pusimos pusisteis pusieron","subj":"ponga pongas ponga pongamos pongáis pongan","fut":"pondr","part":"puesto","imp":"pon poned"},"dar":{"pres":"doy das da damos dais dan","perf":"di diste dio dimos disteis dieron","subj":"dé des dé demos deis den"},"ver":{"pres":"veo ves ve vemos veis ven","impf":"veía veías veía veíamos veíais veían","perf":"vi viste vio vimos visteis vieron","subj":"vea veas vea veamos veáis vean","part":"visto"},"salir":{"pres":"salgo sales sale salimos salís salen","subj":"salga salgas salga salgamos salgáis salgan","fut":"saldr","imp":"sal salid"},"traer":{"pres":"traigo traes trae traemos traéis traen","perf":"traje trajiste trajo trajimos trajisteis trajeron","subj":"traiga traigas traiga traigamos traigáis traigan","ger":"trayendo","part":"traído"},"oír":{"pres":"oigo oyes oye oímos oís oyen","perf":"oí oíste oyó oímos oísteis oyeron","subj":"oiga oigas oiga oigamos oigáis oigan","ger":"oyendo","part":"oído","imp":"oye oíd"},"caer":{"pres":"caigo caes cae caemos caéis caen","perf":"caí caíste cayó caímos caísteis cayeron","subj":"caiga caigas caiga caigamos caigáis caigan","ger":"cayendo","part":"caído"},"jugar":{"pres":"juego juegas juega jugamos jugáis juegan","subj":"juegue juegues juegue juguemos juguéis jueguen"},"andar":{"perf":"anduve anduviste anduvo anduvimos anduvisteis anduvieron"},"caber":{"pres":"quepo cabes cabe cabemos cabéis caben","perf":"cupe cupiste cupo cupimos cupisteis cupieron","subj":"quepa quepas quepa quepamos quepáis quepan","fut":"cabr"},"valer":{"pres":"valgo vales vale valemos valéis valen","subj":"valga valgas valga valgamos valgáis valgan","fut":"valdr"},"morir":{"part":"muerto"},"volver":{"part":"vuelto"},"escribir":{"part":"escrito"},"abrir":{"part":"abierto"},"romper":{"part":"roto"},"cubrir":{"part":"cubierto"},"resolver":{"part":"resuelto"},"freír":{"part":"frito"},"imprimir":{"part":"impreso"},"describir":{"part":"descrito"},"devolver":{"part":"devuelto"},"envolver":{"part":"envuelto"},"descubrir":{"part":"descubierto"},"prescribir":{"part":"prescrito"},"leer":{"perf":"leí leíste leyó leímos leísteis leyeron","ger":"leyendo","part":"leído"},"creer":{"perf":"creí creíste creyó creímos creísteis creyeron","ger":"creyendo","part":"creído"},"reír":{"pres":"río ríes ríe reímos reís ríen","perf":"reí reíste rio reímos reísteis rieron","subj":"ría rías ría riamos riáis rían","ger":"riendo","part":"reído"}},"_ES_COMPOSTOS":{"tener":["con","de","ob","man","re","sos","abs","entre","a"],"venir":["con","inter","pro","sobre","pre","re","ad"],"poner":["com","dis","ex","im","o","pro","su","de","re","pos","trans","contra","inter","yux","sobre"],"hacer":["des","re","satis","contra"],"decir":["pre","contra","ben","mal"],"traer":["a","con","dis","ex","sus","re","sub"],"ver":["pre","re","entre"],"caer":["de","re"],"salir":["sobre"],"volver":["de","en","re"],"escribir":["de","ins","pres","pros","sus","trans","sobre","circun","ad"],"cubrir":["des","en","re"],"oír":["des"],"reír":["son"]},"_ES_E_IE":{"__set__":["acertar","advertir","alentar","apretar","arrepentir","ascender","atender","atravesar","calentar","cerrar","comenzar","concertar","conferir","confesar","consentir","convertir","defender","descender","desconcertar","despertar","diferir","digerir","discernir","divertir","empezar","encender","entender","enterrar","extender","fregar","gobernar","helar","herir","hervir","inferir","ingerir","invertir","manifestar","mentir","negar","nevar","pensar","perder","preferir","pretender","quebrar","querer","recomendar","referir","regar","requerir","segar","sembrar","sentar","sentir","serrar","sugerir","temblar","tender","tentar","transferir","tropezar"]},"_ES_O_UE":{"__set__":["absolver","acordar","acostar","almorzar","aprobar","avergonzar","colgar","comprobar","conmover","consolar","contar","costar","degollar","demostrar","devolver","disolver","doler","dormir","encontrar","envolver","esforzar","forzar","llover","morder","morir","mostrar","mover","poblar","probar","promover","recordar","recostar","reforzar","remover","renovar","resolver","resonar","rodar","rogar","soler","soltar","sonar","soñar","torcer","tostar","trocar","tronar","volar","volcar","volver"]},"_ES_E_I":{"__set__":["ceñir","competir","conseguir","corregir","derretir","despedir","elegir","expedir","gemir","impedir","investir","medir","pedir","perseguir","proseguir","rendir","repetir","revestir","reñir","seguir","servir","sonreír","teñir","vestir"]},"_ES_PREP":{"__set__":["a","al","ante","bajo","como","con","contra","de","del","desde","en","entre","hasta","o","para","por","que","sin","sobre","tras","y"]},"_IT_TERM":{"are":{"pres":"o i a iamo ate ano","impf":"avo avi ava avamo avate avano","perf":"ai asti ò ammo aste arono","subj":"i i i iamo iate ino","ger":"ando","part":"ato","imp":"a ate","fut":"er"},"ere":{"pres":"o i e iamo ete ono","impf":"evo evi eva evamo evate evano","perf":"ei esti é emmo este erono","subj":"a a a iamo iate ano","ger":"endo","part":"uto","imp":"i ete","fut":"er"},"ire":{"pres":"o i e iamo ite ono","impf":"ivo ivi iva ivamo ivate ivano","perf":"ii isti ì immo iste irono","subj":"a a a iamo iate ano","ger":"endo","part":"ito","imp":"i ite","fut":"ir"}},"_IT_FUT":"ò ai à emo ete anno","_IT_COND":"ei esti ebbe emmo este ebbero","_IT_IRREG":{"essere":{"pres":"sono sei è siamo siete sono","impf":"ero eri era eravamo eravate erano","perf":"fui fosti fu fummo foste furono","fut":"sar","subj":"sia sia sia siamo siate siano","ger":"essendo","part":"stato","imp":"sii siate"},"avere":{"pres":"ho hai ha abbiamo avete hanno","perf":"ebbi avesti ebbe avemmo aveste ebbero","fut":"avr","subj":"abbia abbia abbia abbiamo abbiate abbiano","imp":"abbi abbiate"},"andare":{"pres":"vado vai va andiamo andate vanno","fut":"andr","subj":"vada vada vada andiamo andiate vadano","imp":"va' andate"},"fare":{"pres":"faccio fai fa facciamo fate fanno","impf":"facevo facevi faceva facevamo facevate facevano","perf":"feci facesti fece facemmo faceste fecero","fut":"far","subj":"faccia faccia faccia facciamo facciate facciano","ger":"facendo","part":"fatto","imp":"fa' fate"},"dire":{"pres":"dico dici dice diciamo dite dicono","impf":"dicevo dicevi diceva dicevamo dicevate dicevano","perf":"dissi dicesti disse dicemmo diceste dissero","fut":"dir","subj":"dica dica dica diciamo diciate dicano","ger":"dicendo","part":"detto","imp":"di' dite"},"venire":{"pres":"vengo vieni viene veniamo venite vengono","perf":"venni venisti venne venimmo veniste vennero","fut":"verr","subj":"venga venga venga veniamo veniate vengano","part":"venuto"},"tenere":{"pres":"tengo tieni tiene teniamo tenete tengono","perf":"tenni tenesti tenne tenemmo teneste tennero","fut":"terr","subj":"tenga tenga tenga teniamo teniate tengano"},"potere":{"pres":"posso puoi può possiamo potete possono","fut":"potr","subj":"possa possa possa possiamo possiate possano"},"volere":{"pres":"voglio vuoi vuole vogliamo volete vogliono","perf":"volli volesti volle volemmo voleste vollero","fut":"vorr","subj":"voglia voglia voglia vogliamo vogliate vogliano"},"dovere":{"pres":"devo devi deve dobbiamo dovete devono","fut":"dovr","subj":"debba debba debba dobbiamo dobbiate debbano"},"sapere":{"pres":"so sai sa sappiamo sapete sanno","perf":"seppi sapesti seppe sapemmo sapeste seppero","fut":"sapr","subj":"sappia sappia sappia sappiamo sappiate sappiano","imp":"sappi sappiate"},"dare":{"pres":"do dai dà diamo date danno","perf":"diedi desti diede demmo deste diedero","fut":"dar","subj":"dia dia dia diamo diate diano","imp":"da' date"},"stare":{"pres":"sto stai sta stiamo state stanno","perf":"stetti stesti stette stemmo steste stettero","fut":"star","subj":"stia stia stia stiamo stiate stiano","imp":"sta' state"},"vedere":{"perf":"vidi vedesti vide vedemmo vedeste videro","fut":"vedr","part":"visto"},"uscire":{"pres":"esco esci esce usciamo uscite escono","subj":"esca esca esca usciamo usciate escano"},"salire":{"pres":"salgo sali sale saliamo salite salgono","subj":"salga salga salga saliamo saliate salgano"},"rimanere":{"pres":"rimango rimani rimane rimaniamo rimanete rimangono","fut":"rimarr","subj":"rimanga rimanga rimanga rimaniamo rimaniate rimangano"},"morire":{"pres":"muoio muori muore moriamo morite muoiono","part":"morto","subj":"muoia muoia muoia moriamo moriate muoiano"},"bere":{"pres":"bevo bevi beve beviamo bevete bevono","impf":"bevevo bevevi beveva bevevamo bevevate bevevano","perf":"bevvi bevesti bevve bevemmo beveste bevvero","fut":"berr","ger":"bevendo","part":"bevuto","subj":"beva beva beva beviamo beviate bevano"},"porre":{"pres":"pongo poni pone poniamo ponete pongono","impf":"ponevo ponevi poneva ponevamo ponevate ponevano","perf":"posi ponesti pose ponemmo poneste posero","fut":"porr","ger":"ponendo","part":"posto","subj":"ponga ponga ponga poniamo poniate pongano","imp":"poni ponete"},"durre":{"pres":"duco duci duce duciamo ducete ducono","impf":"ducevo ducevi duceva ducevamo ducevate ducevano","perf":"dussi ducesti dusse ducemmo duceste dussero","fut":"durr","ger":"ducendo","part":"dotto","subj":"duca duca duca duciamo duciate ducano","imp":"duci ducete"},"trarre":{"pres":"traggo trai trae traiamo traete traggono","impf":"traevo traevi traeva traevamo traevate traevano","perf":"trassi traesti trasse traemmo traeste trassero","fut":"trarr","ger":"traendo","part":"tratto","subj":"tragga tragga tragga traiamo traiate traggano"},"sciogliere":{"pres":"sciolgo sciogli scioglie sciogliamo sciogliete sciolgono","subj":"sciolga sciolga sciolga sciogliamo sciogliate sciolgano"},"scegliere":{"pres":"scelgo scegli sceglie scegliamo scegliete scelgono","subj":"scelga scelga scelga scegliamo scegliate scelgano"},"togliere":{"pres":"tolgo togli toglie togliamo togliete tolgono","subj":"tolga tolga tolga togliamo togliate tolgano"},"cogliere":{"pres":"colgo cogli coglie cogliamo cogliete colgono","subj":"colga colga colga cogliamo cogliate colgano"},"sedere":{"pres":"siedo siedi siede sediamo sedete siedono","subj":"sieda sieda sieda sediamo sediate siedano"},"parere":{"pres":"paio pari pare paiamo parete paiono","fut":"parr"},"piacere":{"pres":"piaccio piaci piace piacciamo piacete piacciono"},"tacere":{"pres":"taccio taci tace tacciamo tacete tacciono"},"valere":{"pres":"valgo vali vale valiamo valete valgono","fut":"varr"},"apparire":{"pres":"appaio appari appare appariamo apparite appaiono"},"cuocere":{"pres":"cuocio cuoci cuoce cuociamo cuocete cuociono"},"nuocere":{"pres":"nuoccio nuoci nuoce nuociamo nuocete nuocciono"},"udire":{"pres":"odo odi ode udiamo udite odono","subj":"oda oda oda udiamo udiate odano"}},"_IT_REMOTO":{"prendere":["pres","preso"],"mettere":["mis","messo"],"scrivere":["scriss","scritto"],"leggere":["less","letto"],"vivere":["viss","vissuto"],"chiedere":["chies","chiesto"],"rispondere":["rispos","risposto"],"correre":["cors","corso"],"vincere":["vins","vinto"],"perdere":["pers","perso"],"uccidere":["uccis","ucciso"],"decidere":["decis","deciso"],"chiudere":["chius","chiuso"],"nascere":["nacqu","nato"],"conoscere":["conobb","conosciuto"],"crescere":["crebb","cresciuto"],"cadere":["cadd","caduto"],"rompere":["rupp","rotto"],"muovere":["moss","mosso"],"piangere":["pians","pianto"],"giungere":["giuns","giunto"],"porgere":["pors","porto"],"spingere":["spins","spinto"],"dipingere":["dipins","dipinto"],"accendere":["aces","acceso"],"scendere":["sces","sceso"],"difendere":["difes","difeso"],"offendere":["offes","offeso"],"rendere":["res","reso"],"spendere":["spes","speso"],"ridere":["ris","riso"],"dividere":["divis","diviso"],"nascondere":["nascos","nascosto"],"mordere":["mors","morso"],"spegnere":["spens","spento"],"piacere":["piacqu","piaciuto"],"tacere":["tacqu","taciuto"],"valere":["vals","valso"],"parere":["parv","parso"],"cuocere":["coss","cotto"],"discutere":["discuss","discusso"],"esprimere":["espress","espresso"],"apparire":["apparv","apparso"],"sciogliere":["sciols","sciolto"],"scegliere":["scels","scelto"],"togliere":["tols","tolto"],"cogliere":["cols","colto"],"tenere":["tenn","tenuto"],"venire":["venn","venuto"],"volere":["voll","voluto"],"sapere":["sepp","saputo"],"vedere":["vid","visto"],"rimanere":["rimas","rimasto"],"bere":["bevv","bevuto"],"fare":["fec","fatto"],"dire":["diss","detto"],"porre":["pos","posto"],"durre":["duss","dotto"],"trarre":["trass","tratto"],"stringere":["strins","stretto"],"fingere":["fins","finto"],"volgere":["vols","volto"],"sorgere":["sors","sorto"],"scorgere":["scors","scorto"],"assumere":["assuns","assunto"],"redimere":["redens","redento"],"uccidere ":["uccis","ucciso"],"fondere":["fus","fuso"],"invadere":["invas","invaso"],"evadere":["evas","evaso"],"persuadere":["persuas","persuaso"],"radere":["ras","raso"],"ledere":["les","leso"],"conquidere":["conquis","conquiso"],"affiggere":["affiss","affisso"],"friggere":["friss","fritto"],"reggere":["ress","retto"],"proteggere":["protess","protetto"],"distruggere":["distruss","distrutto"],"struggere":["struss","strutto"],"trafiggere":["trafiss","trafitto"],"sconfiggere":["sconfiss","sconfitto"],"mungere":["muns","munto"],"pungere":["puns","punto"],"ungere":["uns","unto"],"torcere":["tors","torto"]},"_IT_PART":{"aprire":"aperto","offrire":"offerto","coprire":"coperto","soffrire":"sofferto","morire":"morto","essere":"stato","scoprire":"scoperto","ricoprire":"ricoperto"},"_IT_PREFIXOS":["ri","com","con","per","pro","am","ap","pre","di","sor","ac","sop","trat","ot","man","sos","dis","ap","ad","in","e","s","de","pos","sup","es","im","op","trasm","sotto","inter","contrad","contraf","sottom","tras","ab","a","o","re","sod","contro","intro","pro","se","con","estra","di","de","at","con","pre","bene","male","sovra","sopra"],"_IT_ISC":{"__set__":["abolire","aderire","agire","ammonire","arricchire","attribuire","bandire","capire","chiarire","colpire","condire","contribuire","costruire","custodire","definire","digerire","diminuire","distribuire","esaurire","eseguire","fallire","ferire","finire","fiorire","fornire","garantire","gestire","gradire","guarire","impallidire","impedire","inghiottire","inserire","intuire","istruire","largire","nutrire","obbedire","percepire","perire","preferire","proibire","pulire","punire","reagire","restituire","riferire","seppellire","smarrire","sostituire","sparire","spedire","stabilire","stupire","suggerire","tradire","trasferire","ubbidire","unire","zittire"]},"_IT_ESSERE":{"__set__":["accadere","andare","apparire","arrivare","cadere","correre","crescere","divenire","diventare","entrare","essere","fuggire","giungere","morire","nascere","partire","restare","rimanere","ritornare","salire","scendere","sembrare","sorgere","sparire","stare","succedere","tornare","uscire","venire"]},"_IT_PREP":{"__set__":["a","agli","ai","al","alla","alle","che","come","con","contro","da","dal","dalla","degli","dei","del","della","delle","dello","di","e","fra","in","negli","nei","nel","nella","nelle","o","per","senza","sopra","sotto","su","sul","sulla","tra","verso"]},"_FR_IRREG":{"être":{"pres":"suis es est sommes êtes sont","impf":"ét","ps":["f","u"],"fut":"ser","subj":"sois sois soit soyons soyez soient","part":"été","ger":"étant","imp":"sois soyez"},"avoir":{"pres":"ai as a avons avez ont","impf":"av","ps":["e","u"],"fut":"aur","subj":"aie aies ait ayons ayez aient","part":"eu","ger":"ayant","imp":"aie ayez"},"aller":{"pres":"vais vas va allons allez vont","fut":"ir","subj":"aille ailles aille allions alliez aillent","imp":"va allez"},"faire":{"pres":"fais fais fait faisons faites font","impf":"fais","ps":["f","i"],"fut":"fer","subj":"fasse fasses fasse fassions fassiez fassent","part":"fait","ger":"faisant","imp":"fais faites"},"dire":{"pres":"dis dis dit disons dites disent","impf":"dis","ps":["d","i"],"part":"dit","ger":"disant","imp":"dis dites"},"venir":{"pres":"viens viens vient venons venez viennent","ps":["v","in"],"fut":"viendr","subj":"vienne viennes vienne venions veniez viennent","part":"venu"},"tenir":{"pres":"tiens tiens tient tenons tenez tiennent","ps":["t","in"],"fut":"tiendr","subj":"tienne tiennes tienne tenions teniez tiennent","part":"tenu"},"pouvoir":{"pres":"peux peux peut pouvons pouvez peuvent","ps":["p","u"],"fut":"pourr","subj":"puisse puisses puisse puissions puissiez puissent","part":"pu"},"vouloir":{"pres":"veux veux veut voulons voulez veulent","ps":["voul","u"],"fut":"voudr","subj":"veuille veuilles veuille voulions vouliez veuillent","part":"voulu","imp":"veuille veuillez"},"savoir":{"pres":"sais sais sait savons savez savent","ps":["s","u"],"fut":"saur","subj":"sache saches sache sachions sachiez sachent","part":"su","ger":"sachant","imp":"sache sachez"},"devoir":{"pres":"dois dois doit devons devez doivent","ps":["d","u"],"fut":"devr","subj":"doive doives doive devions deviez doivent","part":"dû"},"voir":{"pres":"vois vois voit voyons voyez voient","ps":["v","i"],"fut":"verr","subj":"voie voies voie voyions voyiez voient","part":"vu"},"prendre":{"pres":"prends prends prend prenons prenez prennent","ps":["pr","i"],"subj":"prenne prennes prenne prenions preniez prennent","part":"pris"},"mettre":{"pres":"mets mets met mettons mettez mettent","ps":["m","i"],"part":"mis"},"croire":{"pres":"crois crois croit croyons croyez croient","ps":["cr","u"],"subj":"croie croies croie croyions croyiez croient","part":"cru"},"boire":{"pres":"bois bois boit buvons buvez boivent","ps":["b","u"],"subj":"boive boives boive buvions buviez boivent","part":"bu"},"écrire":{"pres":"écris écris écrit écrivons écrivez écrivent","ps":["écriv","i"],"part":"écrit"},"lire":{"pres":"lis lis lit lisons lisez lisent","ps":["l","u"],"part":"lu"},"rire":{"pres":"ris ris rit rions riez rient","ps":["r","i"],"part":"ri"},"suivre":{"pres":"suis suis suit suivons suivez suivent","ps":["suiv","i"],"part":"suivi"},"vivre":{"pres":"vis vis vit vivons vivez vivent","ps":["véc","u"],"part":"vécu"},"connaître":{"pres":"connais connais connaît connaissons connaissez connaissent","ps":["conn","u"],"part":"connu"},"paraître":{"pres":"parais parais paraît paraissons paraissez paraissent","ps":["par","u"],"part":"paru"},"naître":{"pres":"nais nais naît naissons naissez naissent","ps":["naqu","i"],"part":"né"},"plaire":{"pres":"plais plais plaît plaisons plaisez plaisent","ps":["pl","u"],"part":"plu"},"taire":{"pres":"tais tais tait taisons taisez taisent","ps":["t","u"],"part":"tu"},"mourir":{"pres":"meurs meurs meurt mourons mourez meurent","ps":["mour","u"],"fut":"mourr","subj":"meure meures meure mourions mouriez meurent","part":"mort"},"courir":{"pres":"cours cours court courons courez courent","ps":["cour","u"],"fut":"courr","part":"couru"},"fuir":{"pres":"fuis fuis fuit fuyons fuyez fuient","ps":["fu","i"],"subj":"fuie fuies fuie fuyions fuyiez fuient","part":"fui"},"acquérir":{"pres":"acquiers acquiers acquiert acquérons acquérez acquièrent","ps":["acqu","i"],"fut":"acquerr","subj":"acquière acquières acquière acquérions acquériez acquièrent","part":"acquis"},"recevoir":{"pres":"reçois reçois reçoit recevons recevez reçoivent","ps":["reç","u"],"fut":"recevr","subj":"reçoive reçoives reçoive recevions receviez reçoivent","part":"reçu"},"valoir":{"pres":"vaux vaux vaut valons valez valent","ps":["val","u"],"fut":"vaudr","subj":"vaille vailles vaille valions valiez vaillent","part":"valu"},"falloir":{"pres":"faut faut faut faut faut faut","ps":["fall","u"],"fut":"faudr","part":"fallu"},"asseoir":{"pres":"assieds assieds assied asseyons asseyez asseyent","ps":["ass","i"],"fut":"assiér","part":"assis"},"vaincre":{"pres":"vaincs vaincs vainc vainquons vainquez vainquent","ps":["vainqu","i"],"part":"vaincu"},"conclure":{"pres":"conclus conclus conclut concluons concluez concluent","ps":["concl","u"],"part":"conclu"},"résoudre":{"pres":"résous résous résout résolvons résolvez résolvent","ps":["résol","u"],"part":"résolu"},"envoyer":{"fut":"enverr"},"ouvrir":{"part":"ouvert"},"offrir":{"part":"offert"},"couvrir":{"part":"couvert"},"souffrir":{"part":"souffert"},"cueillir":{"fut":"cueiller"}},"_FR_COMPOSTOS":{"venir":["con","de","inter","pré","pro","re","sou","sur","ad","par","contre","sur"],"tenir":["ap","con","dé","ob","main","re","sou","abs","entre","at"],"prendre":["com","ap","re","sur","entre","dé","é"],"mettre":["ad","com","dé","o","per","pro","re","sou","trans","ad","s'en"],"faire":["dé","re","satis","contre","par","sur"],"dire":["contre","inter","pré","re","mé"],"voir":["pré","re","entre","pour"],"écrire":["dé","ins","pres","pros","sous","trans","ré"],"suivre":["pour","pour"],"vivre":["re","sur"],"connaître":["re","mé"],"paraître":["ap","com","dis","re"],"courir":["ac","con","dis","par","re","se","en"],"mourir":[],"fuir":["en","s'en"],"recevoir":[],"ouvrir":["ré","entr"],"couvrir":["dé","re","re"],"offrir":[],"croire":[],"battre":["com","dé","a","re","s'"],"rompre":["cor","inter"],"conclure":["ex","in"]},"_FR_DOBRA":{"__set__":["appeler","cacheter","feuilleter","ficeler","jeter","niveler","projeter","rappeler","rejeter","renouveler","épeler","étinceler"]},"_FR_TROIS_IR":{"__set__":["accueillir","acquérir","appartenir","assaillir","bouillir","conquérir","consentir","contenir","convenir","courir","couvrir","cueillir","desservir","devenir","dormir","découvrir","détenir","endormir","enfuir","entretenir","faillir","fuir","intervenir","maintenir","mentir","mourir","obtenir","offrir","ouvrir","partir","parvenir","pressentir","provenir","prévenir","recouvrir","recueillir","repartir","requérir","ressentir","ressortir","retenir","revenir","sentir","servir","sortir","souffrir","soutenir","souvenir","subvenir","survenir","tenir","tressaillir","venir","vêtir"]},"_FR_ETRE":{"__set__":["aller","arriver","descendre","devenir","entrer","intervenir","monter","mourir","naître","partir","parvenir","passer","rester","retourner","revenir","sortir","tomber","venir"]},"_FR_PREP":{"__set__":["après","au","aux","avant","avec","chez","comme","contre","d'","dans","de","depuis","des","devant","du","en","entre","et","jusqu","ou","par","pour","que","sans","sous","sur","vers","à"]},"_EN_IRREG":{"arise":["arose","arisen"],"awake":["awoke","awoken"],"be":["was","been"],"bear":["bore","borne"],"beat":["beat","beaten"],"become":["became","become"],"begin":["began","begun"],"bend":["bent","bent"],"bind":["bound","bound"],"bite":["bit","bitten"],"bleed":["bled","bled"],"blow":["blew","blown"],"break":["broke","broken"],"breed":["bred","bred"],"bring":["brought","brought"],"build":["built","built"],"burn":["burnt","burnt"],"burst":["burst","burst"],"buy":["bought","bought"],"cast":["cast","cast"],"catch":["caught","caught"],"choose":["chose","chosen"],"cling":["clung","clung"],"come":["came","come"],"cost":["cost","cost"],"creep":["crept","crept"],"cut":["cut","cut"],"deal":["dealt","dealt"],"dig":["dug","dug"],"do":["did","done"],"draw":["drew","drawn"],"dream":["dreamt","dreamt"],"drink":["drank","drunk"],"drive":["drove","driven"],"dwell":["dwelt","dwelt"],"eat":["ate","eaten"],"fall":["fell","fallen"],"feed":["fed","fed"],"feel":["felt","felt"],"fight":["fought","fought"],"find":["found","found"],"flee":["fled","fled"],"fling":["flung","flung"],"fly":["flew","flown"],"forbid":["forbade","forbidden"],"forget":["forgot","forgotten"],"forgive":["forgave","forgiven"],"forsake":["forsook","forsaken"],"freeze":["froze","frozen"],"get":["got","got"],"give":["gave","given"],"go":["went","gone"],"grind":["ground","ground"],"grow":["grew","grown"],"hang":["hung","hung"],"have":["had","had"],"hear":["heard","heard"],"hide":["hid","hidden"],"hit":["hit","hit"],"hold":["held","held"],"hurt":["hurt","hurt"],"keep":["kept","kept"],"kneel":["knelt","knelt"],"know":["knew","known"],"lay":["laid","laid"],"lead":["led","led"],"lean":["leant","leant"],"leap":["leapt","leapt"],"learn":["learnt","learnt"],"leave":["left","left"],"lend":["lent","lent"],"let":["let","let"],"lie":["lay","lain"],"light":["lit","lit"],"lose":["lost","lost"],"make":["made","made"],"mean":["meant","meant"],"meet":["met","met"],"pay":["paid","paid"],"put":["put","put"],"quit":["quit","quit"],"read":["read","read"],"rend":["rent","rent"],"rid":["rid","rid"],"ride":["rode","ridden"],"ring":["rang","rung"],"rise":["rose","risen"],"run":["ran","run"],"say":["said","said"],"see":["saw","seen"],"seek":["sought","sought"],"sell":["sold","sold"],"send":["sent","sent"],"set":["set","set"],"sew":["sewed","sewn"],"shake":["shook","shaken"],"shed":["shed","shed"],"shine":["shone","shone"],"shoot":["shot","shot"],"show":["showed","shown"],"shrink":["shrank","shrunk"],"shut":["shut","shut"],"sing":["sang","sung"],"sink":["sank","sunk"],"sit":["sat","sat"],"slay":["slew","slain"],"sleep":["slept","slept"],"slide":["slid","slid"],"sling":["slung","slung"],"smite":["smote","smitten"],"sow":["sowed","sown"],"speak":["spoke","spoken"],"speed":["sped","sped"],"spend":["spent","spent"],"spill":["spilt","spilt"],"spin":["spun","spun"],"spit":["spat","spat"],"split":["split","split"],"spread":["spread","spread"],"spring":["sprang","sprung"],"stand":["stood","stood"],"steal":["stole","stolen"],"stick":["stuck","stuck"],"sting":["stung","stung"],"stink":["stank","stunk"],"stride":["strode","stridden"],"strike":["struck","struck"],"string":["strung","strung"],"strive":["strove","striven"],"swear":["swore","sworn"],"sweep":["swept","swept"],"swell":["swelled","swollen"],"swim":["swam","swum"],"swing":["swung","swung"],"take":["took","taken"],"teach":["taught","taught"],"tear":["tore","torn"],"tell":["told","told"],"think":["thought","thought"],"throw":["threw","thrown"],"thrust":["thrust","thrust"],"tread":["trod","trodden"],"understand":["understood","understood"],"wake":["woke","woken"],"wear":["wore","worn"],"weave":["wove","woven"],"weep":["wept","wept"],"win":["won","won"],"wind":["wound","wound"],"withdraw":["withdrew","withdrawn"],"wring":["wrung","wrung"],"write":["wrote","written"],"overcome":["overcame","overcome"],"undergo":["underwent","undergone"],"undertake":["undertook","undertaken"],"withstand":["withstood","withstood"],"foretell":["foretold","foretold"],"foresee":["foresaw","foreseen"],"mislead":["misled","misled"],"outrun":["outran","outrun"],"overtake":["overtook","overtaken"],"overthrow":["overthrew","overthrown"],"uphold":["upheld","upheld"],"behold":["beheld","beheld"],"beget":["begot","begotten"],"bid":["bade","bidden"],"cleave":["cleft","cleft"],"abide":["abode","abode"],"befall":["befell","befallen"],"beseech":["besought","besought"],"forgo":["forwent","forgone"],"partake":["partook","partaken"],"seethe":["seethed","seethed"],"smell":["smelt","smelt"],"spoil":["spoilt","spoilt"],"wet":["wet","wet"],"upset":["upset","upset"],"bet":["bet","bet"],"broadcast":["broadcast","broadcast"],"forecast":["forecast","forecast"],"shear":["sheared","shorn"],"stave":["stove","stove"],"hew":["hewed","hewn"],"mow":["mowed","mown"],"prove":["proved","proven"]},"_EN_DOBRA":{"__set__":["admit","begin","commit","compel","control","excel","expel","forget","occur","patrol","permit","prefer","propel","rebel","refer","regret","repel","submit","transfer","upset"]},"_EN_PREP":{"__set__":["about","against","among","at","by","for","from","in","into","of","on","over","through","to","under","upon","with"]},"_DE_FORTES":{"backen":["buk","gebacken"],"befehlen":["befahl","befohlen"],"beginnen":["begann","begonnen"],"beißen":["biss","gebissen"],"bergen":["barg","geborgen"],"bersten":["barst","geborsten"],"betrügen":["betrog","betrogen"],"bewegen":["bewog","bewogen"],"biegen":["bog","gebogen"],"bieten":["bot","geboten"],"binden":["band","gebunden"],"bitten":["bat","gebeten"],"blasen":["blies","geblasen"],"bleiben":["blieb","geblieben"],"braten":["briet","gebraten"],"brechen":["brach","gebrochen"],"brennen":["brannte","gebrannt"],"bringen":["brachte","gebracht"],"denken":["dachte","gedacht"],"dringen":["drang","gedrungen"],"empfehlen":["empfahl","empfohlen"],"essen":["aß","gegessen"],"fahren":["fuhr","gefahren"],"fallen":["fiel","gefallen"],"fangen":["fing","gefangen"],"fechten":["focht","gefochten"],"finden":["fand","gefunden"],"flechten":["flocht","geflochten"],"fliegen":["flog","geflogen"],"fliehen":["floh","geflohen"],"fließen":["floss","geflossen"],"fressen":["fraß","gefressen"],"frieren":["fror","gefroren"],"gebären":["gebar","geboren"],"geben":["gab","gegeben"],"gedeihen":["gedieh","gediehen"],"gehen":["ging","gegangen"],"gelingen":["gelang","gelungen"],"gelten":["galt","gegolten"],"genießen":["genoss","genossen"],"geschehen":["geschah","geschehen"],"gewinnen":["gewann","gewonnen"],"gießen":["goss","gegossen"],"gleichen":["glich","geglichen"],"gleiten":["glitt","geglitten"],"graben":["grub","gegraben"],"greifen":["griff","gegriffen"],"haben":["hatte","gehabt"],"halten":["hielt","gehalten"],"hängen":["hing","gehangen"],"hauen":["hieb","gehauen"],"heben":["hob","gehoben"],"heißen":["hieß","geheißen"],"helfen":["half","geholfen"],"kennen":["kannte","gekannt"],"klingen":["klang","geklungen"],"kommen":["kam","gekommen"],"kriechen":["kroch","gekrochen"],"laden":["lud","geladen"],"lassen":["ließ","gelassen"],"laufen":["lief","gelaufen"],"leiden":["litt","gelitten"],"leihen":["lieh","geliehen"],"lesen":["las","gelesen"],"liegen":["lag","gelegen"],"lügen":["log","gelogen"],"meiden":["mied","gemieden"],"messen":["maß","gemessen"],"nehmen":["nahm","genommen"],"nennen":["nannte","genannt"],"pfeifen":["pfiff","gepfiffen"],"preisen":["pries","gepriesen"],"raten":["riet","geraten"],"reiben":["rieb","gerieben"],"reißen":["riss","gerissen"],"reiten":["ritt","geritten"],"rennen":["rannte","gerannt"],"riechen":["roch","gerochen"],"ringen":["rang","gerungen"],"rinnen":["rann","geronnen"],"rufen":["rief","gerufen"],"saufen":["soff","gesoffen"],"schaffen":["schuf","geschaffen"],"scheiden":["schied","geschieden"],"scheinen":["schien","geschienen"],"schelten":["schalt","gescholten"],"schieben":["schob","geschoben"],"schießen":["schoss","geschossen"],"schlafen":["schlief","geschlafen"],"schlagen":["schlug","geschlagen"],"schleichen":["schlich","geschlichen"],"schließen":["schloss","geschlossen"],"schlingen":["schlang","geschlungen"],"schmelzen":["schmolz","geschmolzen"],"schneiden":["schnitt","geschnitten"],"schreiben":["schrieb","geschrieben"],"schreien":["schrie","geschrien"],"schreiten":["schritt","geschritten"],"schweigen":["schwieg","geschwiegen"],"schwimmen":["schwamm","geschwommen"],"schwinden":["schwand","geschwunden"],"schwören":["schwor","geschworen"],"sehen":["sah","gesehen"],"sein":["war","gewesen"],"senden":["sandte","gesandt"],"singen":["sang","gesungen"],"sinken":["sank","gesunken"],"sitzen":["saß","gesessen"],"spinnen":["spann","gesponnen"],"sprechen":["sprach","gesprochen"],"springen":["sprang","gesprungen"],"stechen":["stach","gestochen"],"stehen":["stand","gestanden"],"stehlen":["stahl","gestohlen"],"steigen":["stieg","gestiegen"],"sterben":["starb","gestorben"],"stinken":["stank","gestunken"],"stoßen":["stieß","gestoßen"],"streichen":["strich","gestrichen"],"streiten":["stritt","gestritten"],"tragen":["trug","getragen"],"treffen":["traf","getroffen"],"treiben":["trieb","getrieben"],"treten":["trat","getreten"],"trinken":["trank","getrunken"],"tun":["tat","getan"],"verderben":["verdarb","verdorben"],"vergessen":["vergaß","vergessen"],"verlieren":["verlor","verloren"],"wachsen":["wuchs","gewachsen"],"waschen":["wusch","gewaschen"],"weichen":["wich","gewichen"],"weisen":["wies","gewiesen"],"wenden":["wandte","gewandt"],"werben":["warb","geworben"],"werden":["wurde","geworden"],"werfen":["warf","geworfen"],"wiegen":["wog","gewogen"],"winden":["wand","gewunden"],"wissen":["wusste","gewusst"],"ziehen":["zog","gezogen"],"zwingen":["zwang","gezwungen"],"dürfen":["durfte","gedurft"],"können":["konnte","gekonnt"],"mögen":["mochte","gemocht"],"müssen":["musste","gemusst"],"sollen":["sollte","gesollt"],"wollen":["wollte","gewollt"],"erschrecken":["erschrak","erschrocken"],"hinken":["hinkte","gehinkt"],"stecken":["steckte","gesteckt"]},"_DE_PRES3":{"geben":"gibt","nehmen":"nimmt","sehen":"sieht","lesen":"liest","sprechen":"spricht","helfen":"hilft","essen":"isst","treffen":"trifft","werfen":"wirft","sterben":"stirbt","vergessen":"vergisst","fahren":"fährt","tragen":"trägt","schlagen":"schlägt","fallen":"fällt","halten":"hält","laufen":"läuft","schlafen":"schläft","lassen":"lässt","waschen":"wäscht","wachsen":"wächst","stehlen":"stiehlt","empfehlen":"empfiehlt","befehlen":"befiehlt","brechen":"bricht","treten":"tritt","werden":"wird","wissen":"weiß","sein":"ist","haben":"hat","fangen":"fängt","raten":"rät","braten":"brät","graben":"gräbt","laden":"lädt","stoßen":"stößt","messen":"misst","fressen":"frisst","stechen":"sticht","verderben":"verdirbt","werben":"wirbt","schelten":"schilt","gelten":"gilt","bergen":"birgt","gebären":"gebiert","geschehen":"geschieht","können":"kann","dürfen":"darf","mögen":"mag","müssen":"muss","sollen":"soll","wollen":"will","tun":"tut","blasen":"bläst","backen":"bäckt","saufen":"säuft","schaffen":"schafft"},"_DE_SEIN_PRES":["bin","bist","ist","sind","seid","sind"],"_DE_SEP":["entgegen","herunter","hinunter","zusammen","hinüber","vorüber","herauf","heraus","herbei","herein","hervor","hinauf","hinaus","hinein","hinweg","nieder","voraus","vorbei","weiter","zurück","empor","herab","heran","herum","hinab","voran","davon","umher","fort","heim","nach","dazu","auf","aus","bei","dar","ein","her","hin","los","mit","vor","weg","ab","an","zu"],"_DE_INSEP":["be","emp","ent","er","ge","miss","ver","zer","über","unter","wider","hinter"],"_DE_SEIN_AUX":{"__set__":["aufstehen","begegnen","bleiben","eilen","einschlafen","entkommen","erscheinen","fahren","fallen","fliegen","fliehen","folgen","gehen","geschehen","kommen","kriechen","landen","laufen","reisen","reiten","rennen","schwimmen","sein","sinken","springen","steigen","sterben","verschwinden","wachsen","wandern","weichen","werden"]},"_RU_VOG":"аеёиоуыэюя","_RU_SIB":"гкхжшчщ","_RU_PRES":{"быть":"есть есть есть есть есть есть","идти":"иду идёшь идёт идём идёте идут","ехать":"еду едешь едет едем едете едут","есть":"ем ешь ест едим едите едят","дать":"дам дашь даст дадим дадите дадут","хотеть":"хочу хочешь хочет хотим хотите хотят","мочь":"могу можешь может можем можете могут","бежать":"бегу бежишь бежит бежим бежите бегут","жить":"живу живёшь живёт живём живёте живут","брать":"беру берёшь берёт берём берёте берут","звать":"зову зовёшь зовёт зовём зовёте зовут","ждать":"жду ждёшь ждёт ждём ждёте ждут","рвать":"рву рвёшь рвёт рвём рвёте рвут","писать":"пишу пишешь пишет пишем пишете пишут","казать":"кажу кажешь кажет кажем кажете кажут","резать":"режу режешь режет режем режете режут","искать":"ищу ищешь ищет ищем ищете ищут","плакать":"плачу плачешь плачет плачем плачете плачут","вязать":"вяжу вяжешь вяжет вяжем вяжете вяжут","слать":"шлю шлёшь шлёт шлём шлёте шлют","петь":"пою поёшь поёт поём поёте поют","мыть":"мою моешь моет моем моете моют","крыть":"крою кроешь кроет кроем кроете кроют","взять":"возьму возьмёшь возьмёт возьмём возьмёте возьмут","нять":"ниму нимешь нимет нимем нимете нимут","начать":"начну начнёшь начнёт начнём начнёте начнут","мереть":"мру мрёшь мрёт мрём мрёте мрут","стать":"стану станешь станет станем станете станут","сесть":"сяду сядешь сядет сядем сядете сядут","лечь":"лягу ляжешь ляжет ляжем ляжете лягут","класть":"кладу кладёшь кладёт кладём кладёте кладут","красть":"краду крадёшь крадёт крадём крадёте крадут","вести":"веду ведёшь ведёт ведём ведёте ведут","нести":"несу несёшь несёт несём несёте несут","везти":"везу везёшь везёт везём везёте везут","расти":"расту растёшь растёт растём растёте растут","спасти":"спасу спасёшь спасёт спасём спасёте спасут","печь":"пеку печёшь печёт печём печёте пекут","беречь":"берегу бережёшь бережёт бережём бережёте берегут","течь":"теку течёшь течёт течём течёте текут","влечь":"влеку влечёшь влечёт влечём влечёте влекут","жечь":"жгу жжёшь жжёт жжём жжёте жгут","спать":"сплю спишь спит спим спите спят","стоять":"стою стоишь стоит стоим стоите стоят","бояться":"боюсь боишься боится боимся боитесь боятся","гнать":"гоню гонишь гонит гоним гоните гонят","деть":"дену денешь денет денем денете денут","петь ":"","пить":"пью пьёшь пьёт пьём пьёте пьют","бить":"бью бьёшь бьёт бьём бьёте бьют","лить":"лью льёшь льёт льём льёте льют","шить":"шью шьёшь шьёт шьём шьёте шьют","гнить":"гнию гниёшь гниёт гниём гниёте гниют","плыть":"плыву плывёшь плывёт плывём плывёте плывут","давать":"даю даёшь даёт даём даёте дают","ставать":"стаю стаёшь стаёт стаём стаёте стают","знавать":"знаю знаёшь знаёт знаём знаёте знают","сосать":"сосу сосёшь сосёт сосём сосёте сосут","лгать":"лгу лжёшь лжёт лжём лжёте лгут"},"_RU_CONJ2":{"__set__":["блестеть","болеть","вертеть","веть","видеть","визжать","висеть","ворчать","глядеть","гореть","держать","дрожать","дышать","жужжать","зависеть","звенеть","звучать","кипеть","кричать","лежать","лететь","молчать","мчаться","мычать","ненавидеть","обидеть","пищать","пыхтеть","рычать","свистеть","сидеть","скрипеть","слышать","смотреть","сопеть","стучать","терпеть","торчать","трещать","храпеть","хрипеть","шуметь"]},"_RU_PASSADO":{"идти":["шёл","шла","шло","шли"],"мочь":["мог","могла","могло","могли"],"нести":["нёс","несла","несло","несли"],"вести":["вёл","вела","вело","вели"],"везти":["вёз","везла","везло","везли"],"расти":["рос","росла","росло","росли"],"печь":["пёк","пекла","пекло","пекли"],"беречь":["берёг","берегла","берегло","берегли"],"течь":["тёк","текла","текло","текли"],"лечь":["лёг","легла","легло","легли"],"жечь":["жёг","жгла","жгло","жгли"],"влечь":["влёк","влекла","влекло","влекли"],"сесть":["сел","села","село","сели"],"есть":["ел","ела","ело","ели"],"мереть":["мер","мерла","мерло","мерли"],"спасти":["спас","спасла","спасло","спасли"],"грести":["грёб","гребла","гребло","гребли"],"цвести":["цвёл","цвела","цвело","цвели"],"мести":["мёл","мела","мело","мели"],"плести":["плёл","плела","плело","плели"],"класть":["клал","клала","клало","клали"],"красть":["крал","крала","крало","крали"]},"_RU_PREF":["пере","разо","подо","пред","при","про","ото","обо","раз","рас","под","над","воз","вос","по","вы","за","на","со","от","об","до","из","ис","во","вз","вс","у","с","о","в"],"_RU_IMPERF_BASE":["ходить","носить","водить","возить","летать","бегать","плывать","лезать","езжать","ползать","вать","ывать","ивать","давать","бывать","ставать","знавать","ходиться"],"_RU_PERF_SIMPLES":{"__set__":["бросить","взять","дать","деть","кончить","купить","лечь","пасть","простить","пустить","решить","сесть","сказать","стать","явиться"]},"_EL_VOGAIS":"αεηιουωάέήίόύώϊϋΐΰ","_EL_ACENTO":{"__dict__":[[940,945],[941,949],[942,951],[943,953],[972,959],[973,965],[974,969],[912,970],[944,971]]},"_EL_COM_ACENTO":{"α":"ά","ε":"έ","η":"ή","ι":"ί","ο":"ό","υ":"ύ","ω":"ώ","ϊ":"ΐ","ϋ":"ΰ"},"_EL_TIPO_B":{"__set__":["αγνοώ","αδικώ","αμελώ","απορώ","αποχωρώ","αρνούμαι","αφαιρώ","βοηθώ","διαιρώ","εξηγώ","επαινώ","ευχαριστώ","ζητώ","ζω","θαρρώ","θεωρώ","θρηνώ","καλώ","κινώ","λυπώ","μπορώ","νικώ","οδηγώ","ομολογώ","οφείλω","παρακαλώ","παρατηρώ","ποθώ","προσπαθώ","προχωρώ","στερώ","συγχωρώ","συζητώ","συμπαθώ","τηρώ","υπακούω","χωρώ","ωφελώ"]},"_EL_IMPF":{"λέω":"έλεγ","τρώω":"έτρωγ","ακούω":"άκουγ","πάω":"πήγαιν","κλαίω":"έκλαιγ","φταίω":"έφταιγ","καίω":"έκαιγ","είμαι":null,"έχω":"είχ"},"_JA_LINHAS":{"う":"わいうえお","く":"かきくけこ","ぐ":"がぎぐげご","す":"さしすせそ","つ":"たちつてと","ぬ":"なにぬねの","ぶ":"ばびぶべぼ","む":"まみむめも","る":"らりるれろ"},"_JA_ICHIDAN_KANJI":{"__set__":["似る","出る","寝る","射る","居る","干る","得る","来る","煮る","着る","経る","見る"]},"_JA_I_E":{"__set__":["い","え","き","ぎ","け","げ","し","じ","せ","ぜ","ち","ぢ","て","で","に","ね","ひ","び","ぴ","へ","べ","ぺ","み","め","り","れ"]},"_JA_GODAN_EXC":{"__set__":["入る","切る","参る","喋る","嘲る","帰る","捻る","握る","散る","減る","湿る","滑る","焦る","照る","知る","練る","罵る","茂る","要る","走る","蹴る","遮る","限る","陥る"]},"_KO_BASE":44032,"_KO_D":{"__set__":["걷","긷","깨닫","듣","묻","붇","싣"]},"_KO_B_WA":{"__set__":["곱","돕"]},"_KO_B":{"__set__":["가깝","가볍","고맙","괴롭","굽","귀엽","놀랍","눕","더럽","덥","두렵","맵","무겁","무섭","밉","반갑","부드럽","사랑스럽","새롭","쉽","아름답","어렵","외롭","줍","즐겁","춥"]},"_KO_S":{"__set__":["긋","낫","붓","잇","젓","짓"]},"_AR_KAN":["كنت","كنت","كان","كنا","كنتم","كانوا"],"_AR_PASSADOS":{"يحبّ":"أحبّ","يحب":"أحب","يعطي":"أعطى","يرسل":"أرسل","يجيب":"أجاب","يريد":"أراد","يقيم":"أقام","يرى":"رأى","يؤمن":"آمن","يضع":"وضع","يجد":"وجد","يصل":"وصل","يقف":"وقف","يلد":"ولد","يعد":"وعد","يرث":"ورث","يستطيع":"استطاع","يكون":"كان","يجيء":"جاء","يشاء":"شاء","يموت":"مات","ينام":"نام","يخاف":"خاف","يبيع":"باع","يصير":"صار","يأتي":"أتى","يخرج":"خرج","يعلم":"علم","يظهر":"ظهر","يطلب":"طلب","يرجع":"رجع","يسمع":"سمع","يحفظ":"حفظ","يؤمن ":"آمن","يخلّص":"خلّص","يخلص":"خلّص","يطارد":"طارد","يحلّ":"حلّ","يجعل":"جعل","يصنع":"صنع","يبقى":"بقي","ينسى":"نسي","يلقي":"ألقى","يدعو":"دعا","يرمي":"رمى","يبني":"بنى","يمشي":"مشى","يعطى":"أعطى"},"_AR_TASHKIL":{"__re__":"[ً-ْ]"},"ARTIGO_GREGO_MODERNO":{"ὁ":"ο","τοῦ":"του","τῷ":"στον","τόν":"τον","τό":"το","ἡ":"η","τῆς":"της","τῇ":"στην","τήν":"την","οἱ":"οι","τῶν":"των","τοῖς":"στους","τούς":"τους","τά":"τα","αἱ":"οι","ταῖς":"στις","τάς":"τις"},"_CASO_ARTIGO":{"ὁ":"nominative","ἡ":"nominative","οἱ":"nominative","αἱ":"nominative","τοῦ":"genitive","τῆς":"genitive","τῶν":"genitive","τῷ":"dative","τῇ":"dative","τοῖς":"dative","ταῖς":"dative","τόν":"accusative","τήν":"accusative","τούς":"accusative","τάς":"accusative"},"ELISAO_MARCAS":"᾽’'ʼ̓","ELISOES":{"δι":"διά","ἀπ":"ἀπό","ἀφ":"ἀπό","ἐπ":"ἐπί","ἐφ":"ἐπί","κατ":"κατά","καθ":"κατά","μετ":"μετά","μεθ":"μετά","παρ":"παρά","ὑπ":"ὑπό","ὑφ":"ὑπό","ἀντ":"ἀντί","ἀνθ":"ἀντί","ἀμφ":"ἀμφί","ἀλλ":"ἀλλά","δ":"δέ","τ":"τε","οὐδ":"οὐδέ","μηδ":"μηδέ","ἀν":"ἀνά","γ":"γε","ἐστ":"ἐστί","οὔτ":"οὔτε","μήτ":"μήτε","ἵν":"ἵνα","ταῦτ":"ταῦτα","τοῦτ":"τοῦτο"}},"cls":{"Lingua":{"codigo":"","art_com_possessivo":true,"art_com_proprio":false,"cabeca":"primeira","negacoes":[],"artigos":null,"artigo_inicial":null,"adj_depois":false,"antepostos":{"__set__":[]},"atonos":{},"atonos_acus":{"__set__":[]},"objeto_antes":false,"sem_artigo":false,"prefixo_artigo":"","estar":null,"em_entrar":null,"adverbiais":{},"fixas":{},"uns_outros":null,"artigo_subst":{},"fsubj":"pres"},"LinguaPadrao":{},"LinguaRomanica":{"adj_depois":true,"SER":null,"ESTAR":null,"TENDO":"","QUE_SUBJ":"que","QUE_REL":"que","reflexivos":[],"TEMPO_PASSIVA":{"aor":"perf","perf":"perf"}},"LinguaES":{"codigo":"es","atonos_acus":{"__set__":["la","las","lo","los"]},"art_com_possessivo":false,"SER":"ser","ESTAR":"estar","TENDO":"habiendo","negacoes":["no"],"artigos":["el","la","los","las"],"artigo_inicial":"(el|la|los|las) ","reflexivos":["me","te","se","nos","os","se"],"antepostos":{"__set__":["alguna","algunas","alguno","algunos","ambos","antigua","antiguas","antiguo","antiguos","aquel","aqueles","breve","breves","buena","buenas","bueno","buenos","cada","cadas","cierta","ciertas","cierto","ciertos","cualquier","cualquieres","cuanta","cuantas","cuanto","cuantos","demases","demás","ese","eses","este","estes","grande","grandes","larga","largas","largo","largos","mala","malas","malo","malos","mera","meras","mero","meros","mi","mis","misma","mismas","mismo","mismos","mucha","muchas","mucho","muchos","ninguna","ningunas","ninguno","ningunos","nuestra","nuestras","nuestro","nuestros","nueva","nuevas","nuevo","nuevos","otra","otras","otro","otros","pequeña","pequeñas","pequeño","pequeños","plena","plenas","pleno","plenos","pobre","pobres","poca","pocas","poco","pocos","primera","primeras","primero","primeros","propia","propias","propio","propios","santa","santas","santo","santos","segunda","segundas","segundo","segundos","su","suma","sumas","sumo","sumos","sus","tal","tales","tanta","tantas","tanto","tantos","tercera","terceras","tercero","terceros","toda","todas","todo","todos","tu","tus","varios","vieja","viejas","viejo","viejos","vuestra","vuestras","vuestro","vuestros","última","últimas","último","últimos","única","únicas","único","únicos"]},"estar":"estar","em_entrar":"en","adverbiais":{"τέλος":"por fin","ἀρχήν":"al principio"},"fixas":{"ταῦτα":"estas cosas","τοῦτο":"esto","ἐκεῖνα":"aquellas cosas","ἐκεῖνο":"aquello","τάδε":"estas cosas","τόδε":"esto"},"uns_outros":{"uns":["uno","una","unos","unas"],"outros":["otro","otra","otros","otras"],"ele":["él","ella","ellos","ellas"]},"atonos":{"me":"me","a mí":"me","te":"te","a ti":"te","nos":"nos","a nosotros":"nos","os":"os","a vosotros":"os","a él":"le","a ella":"le","a ellos":"les","a ellas":"les","él":"lo","ella":"la","ellos":"los","ellas":"las"},"_FEM":{"__set__":["arte","base","calle","canción","carne","certidumbre","clase","col","corriente","costumbre","cumbre","cárcel","estación","fase","fe","fiebre","flor","frase","frente","fuente","gente","gloria","hambre","hiel","imagen","juventud","lección","ley","llave","lumbre","luz","madre","mano","mente","miel","mies","muchedumbre","muerte","mujer","multitud","nación","nave","nieve","noche","nupcias","opinión","orden","parte","pasión","paz","piel","podredumbre","prisión","quietud","razón","red","región","religión","sal","salud","sangre","sed","serpiente","servidumbre","sien","simiente","suerte","tarde","tinieblas","torre","tribu","vez","virtud","visión","voz"]},"_MASC":{"__set__":["aroma","atleta","axioma","carisma","cisma","clima","cometa","corazón","diadema","dilema","diploma","dogma","drama","déspota","día","emblema","enigma","esquema","estigma","fantasma","guía","hipócrita","idioma","idiota","lema","mapa","mar","monarca","pan","papa","patriarca","pirata","planeta","poema","poeta","prisma","problema","profeta","programa","sistema","sol","síntoma","tema","teorema","tetrarca"]}},"LinguaIT":{"atonos_acus":{"__set__":["la","li","lo"]},"codigo":"it","SER":"essere","ESTAR":null,"TENDO":"avendo","QUE_SUBJ":"che","QUE_REL":"che","negacoes":["non"],"artigos":["il","la","i","le"],"artigo_inicial":"(il|lo|la|i|gli|le) |l'","reflexivos":["mi","ti","si","ci","vi","si"],"em_entrar":"in","adverbiais":{"τέλος":"infine","ἀρχήν":"all'inizio"},"fixas":{"ταῦτα":"queste cose","τοῦτο":"questo","ἐκεῖνα":"quelle cose","ἐκεῖνο":"quello","τάδε":"queste cose","τόδε":"questo"},"uns_outros":{"uns":["uno","una","alcuni","alcune"],"outros":["l'altro","l'altra","altri","altre"],"ele":["egli","ella","essi","esse"]},"artigo_subst":{"il":"colui","la":"colei","i":"coloro","le":"coloro","lo":"colui","gli":"coloro"},"atonos":{"mi":"mi","a me":"mi","ti":"ti","a te":"ti","ci":"ci","a noi":"ci","vi":"vi","a voi":"vi","a lui":"gli","a lei":"le","lui":"lo","lei":"la","loro":"li"},"_FEM":{"__set__":["arte","canzone","carne","chiave","città","classe","corrente","croce","fame","febbre","fede","fonte","fronte","gente","gioventù","gratitudine","immagine","legge","lezione","lode","luce","madre","mano","mente","moglie","moltitudine","morte","nave","nazione","neve","notte","opinione","origine","pace","parte","passione","pelle","prigione","radice","ragione","regione","religione","salute","schiavitù","serie","serpe","sete","solitudine","sorgente","sorte","specie","stagione","superficie","torre","tribù","virtù","visione","voce","volta"]},"_MASC":{"__set__":["aroma","assioma","atleta","carisma","clima","cometa","cuore","despota","diadema","dilemma","dio","diploma","dogma","dramma","emblema","enigma","fantasma","fiore","fratello","giorno","idioma","idiota","ipocrita","mare","monarca","padre","pane","papa","patriarca","pianeta","pirata","poema","poeta","prisma","problema","profeta","programma","re","schema","scisma","sintomo","sistema","sole","stigma","tema","teorema","tetrarca"]},"antepostos":{"__set__":["alcuna","alcune","alcuni","alcuno","altra","altre","altri","altro","amba","ambe","ambi","ambo","antica","antiche","antici","antico","bella","belle","belli","bello","breve","brevi","buona","buone","buoni","buono","cattiva","cattive","cattivi","cattivo","certa","certe","certi","certo","grande","grandi","lunga","lunghe","lunghi","lungo","mera","mere","meri","mero","mia","mie","miei","mio","molta","molti","molto","nessuna","nessune","nessuni","nessuno","nostra","nostre","nostri","nostro","nuova","nuove","nuovi","nuovo","ogni","piccola","piccole","piccoli","piccolo","piena","piene","pieni","pieno","poca","poche","pochi","poco","povera","povere","poveri","povero","prima","prime","primi","primo","propri","propria","proprie","proprio","qualche","qualchi","quanta","quante","quanti","quanto","quella","quelle","quelli","quello","questa","queste","questi","questo","santa","sante","santi","santo","seconda","seconde","secondi","secondo","somma","somme","sommi","sommo","stessa","stesse","stessi","stesso","sua","sue","suo","suoi","tale","tali","tanta","tante","tanti","tanto","terza","terze","terzi","terzo","tua","tue","tuo","tuoi","tutta","tutte","tutti","tutto","ultima","ultime","ultimi","ultimo","unica","uniche","unichi","unico","vari","vecchi","vecchia","vecchie","vecchio","vostra","vostre","vostri","vostro"]}},"LinguaFR":{"codigo":"fr","atonos_acus":{"__set__":["la","le","les"]},"art_com_possessivo":false,"SER":"être","ESTAR":null,"TENDO":"ayant","QUE_SUBJ":"que","QUE_REL":"qui","negacoes":["ne","n'","pas"],"artigos":["le","la","les","les"],"artigo_inicial":"(le|la|les) |l'","reflexivos":["me","te","se","nous","vous","se"],"em_entrar":"dans","adverbiais":{"τέλος":"enfin","ἀρχήν":"au début"},"fixas":{"ταῦτα":"ces choses","τοῦτο":"cela","ἐκεῖνα":"ces choses-là","ἐκεῖνο":"cela","τάδε":"ces choses","τόδε":"ceci"},"uns_outros":{"uns":["l'un","l'une","les uns","les unes"],"outros":["l'autre","l'autre","les autres","les autres"],"ele":["il","elle","ils","elles"]},"artigo_subst":{"le":"celui","la":"celle","les":"ceux"},"atonos":{"me":"me","moi":"me","à moi":"me","te":"te","toi":"te","à toi":"te","nous":"nous","à nous":"nous","vous":"vous","à vous":"vous","à lui":"lui","à elle":"lui","à eux":"leur","à elles":"leur","lui":"le","elle":"la","eux":"les","elles":"les"},"_FEM":{"__set__":["chair","chaleur","cité","clef","clé","couleur","cour","croix","dent","douleur","erreur","faim","femme","fille","fin","fleur","foi","fois","forêt","gent","hauteur","humeur","image","largeur","loi","longueur","lumière","main","mer","mort","mère","nation","nef","nuit","odeur","opinion","paix","parole","part","passion","peur","prison","profondeur","raison","religion","région","saison","soif","source","sueur","sœur","terre","tour","valeur","vie","ville","vision","voix","âme"]},"_MASC":{"__set__":["ange","athlète","athée","axiome","climat","comète","cœur","despote","dieu","dilemme","dogme","drame","emblème","fantôme","frère","génie","homme","hypocrite","idiot","lycée","marin","monarque","monde","musée","navire","nombre","pain","pape","patriarche","peuple","pirate","planète","poème","poète","prisme","problème","programme","prophète","pygmée","père","rivage","roi","sacrifice","scarabée","schéma","signe","silence","siècle","soldat","soleil","stigmate","symptôme","système","temple","thème","théorème","trophée","tétrarque","verbe"]},"antepostos":{"__set__":["ambo","amboe","amboes","ambos","ancien","ancienne","anciennes","anciens","aucun","aucune","aucunes","aucuns","autre","autres","beau","beaux","belle","belles","bon","bonne","bonnes","bons","bref","brefe","brefes","brefs","ce","certain","certaine","certaines","certains","ces","cet","cets","cette","cettes","chaque","chaques","dernier","derniers","dernière","dernières","grand","grande","grandes","grands","gros","grosse","grosses","haut","haute","hautes","hauts","jeune","jeunes","long","longs","longue","longues","ma","mauvais","mauvaise","mauvaises","mes","mon","même","mêmes","nos","notre","nouveau","nouveaux","nouvelle","nouvelles","pauvre","pauvres","petit","petite","petites","petits","plusieurs","plusieurse","plusieurses","premier","premiers","première","premières","pur","pure","pures","purs","quelque","quelques","sa","saint","sainte","saintes","saints","second","seconde","secondes","seconds","ses","seul","seulle","seulles","seuls","son","ta","tant","tante","tantes","tants","tel","telle","telles","tels","tes","ton","tout","toute","toutes","touts","troisième","troisièmes","vieille","vieilles","vieux","vos","votre"]}},"LinguaEN":{"codigo":"en","negacoes":["not"],"artigos":["the","the","the","the"],"artigo_inicial":"(the|a|an) ","art_com_possessivo":false,"em_entrar":"into","adverbiais":{"τέλος":"finally","ἀρχήν":"at first"},"fixas":{"ταῦτα":"these things","τοῦτο":"this","ἐκεῖνα":"those things","ἐκεῖνο":"that","τάδε":"these things","τόδε":"this"},"uns_outros":{"uns":["one","one","some","some"],"outros":["the other","the other","others","others"],"ele":["he","she","they","they"]},"_IRREG_PL":{"man":"men","woman":"women","child":"children","foot":"feet","tooth":"teeth","mouse":"mice","goose":"geese","ox":"oxen","person":"people","sheep":"sheep","fish":"fish","deer":"deer","swine":"swine","louse":"lice","die":"dice","brother":"brothers","life":"lives","wife":"wives","knife":"knives","leaf":"leaves","wolf":"wolves","half":"halves","self":"selves","thief":"thieves","loaf":"loaves","calf":"calves","shelf":"shelves","sheaf":"sheaves","staff":"staves","hero":"heroes","potato":"potatoes","tomato":"tomatoes","echo":"echoes"}},"LinguaDE":{"codigo":"de","art_com_possessivo":false,"artigo_subst":{"der":"der,","die":"die,","das":"das,"},"cabeca":"ultima","em_entrar":"in","adverbiais":{"τέλος":"schließlich","ἀρχήν":"anfangs"},"fixas":{"ταῦτα":"dies","τοῦτο":"dies","ἐκεῖνα":"jenes","ἐκεῖνο":"jenes","τάδε":"dies","τόδε":"dies"},"uns_outros":{"uns":["der eine","die eine","die einen","die einen"],"outros":["der andere","die andere","die anderen","die anderen"],"ele":["er","sie","sie","sie"]}},"LinguaRU":{"codigo":"ru","negacoes":["не"],"sem_artigo":true,"adverbiais":{"τέλος":"наконец","ἀρχήν":"сначала"},"fixas":{"ταῦτα":"это","τοῦτο":"это","ἐκεῖνα":"то","ἐκεῖνο":"то","τάδε":"это","τόδε":"это"},"uns_outros":{"uns":["один","одна","одни","одни"],"outros":["другой","другая","другие","другие"],"ele":["он","она","они","они"]},"_FEM_B":{"__set__":["боль","вещь","власть","глубь","грудь","даль","дверь","дочь","жизнь","кость","кровь","лошадь","любовь","мать","медь","милость","мудрость","мысль","мышь","ночь","ось","печаль","плоть","правда","пыль","радость","речь","рысь","сеть","сила","слабость","смерть","соль","степь","страсть","тень","ткань","цель","часть","честь"]},"_MASC_A":{"__set__":["дядя","мужчина","папа","пророк","слуга","судья","юноша"]},"_PL_IRREG":{"человек":"люди","ребёнок":"дети","брат":"братья","друг":"друзья","сын":"сыновья","муж":"мужья","лист":"листья","стул":"стулья","дом":"дома","город":"города","глаз":"глаза","лес":"леса","берег":"берега","век":"века","голос":"голоса","остров":"острова","учитель":"учителя","имя":"имена","время":"времена","мать":"матери","дочь":"дочери","небо":"небеса","чудо":"чудеса","ухо":"уши","око":"очи","хозяин":"хозяева","господин":"господа","отец":"отцы","день":"дни","сон":"сны","конец":"концы","рот":"рты","лев":"львы","камень":"камни","огонь":"огни","угол":"углы","орёл":"орлы","пёс":"псы","кусок":"куски","песок":"пески","бог":"боги","князь":"князья","дерево":"деревья","крыло":"крылья","перо":"перья","колено":"колени","плечо":"плечи","христианин":"христиане","гражданин":"граждане","крестьянин":"крестьяне","египтянин":"египтяне","римлянин":"римляне","афинянин":"афиняне","волос":"волосы","цветок":"цветы","котёнок":"котята","царь":"цари","сосед":"соседи","чёрт":"черти","мир":"миры","народ":"народы","корабль":"корабли","моряк":"моряки"},"_POSS":{"мой":["моя","моё","мои"],"твой":["твоя","твоё","твои"],"свой":["своя","своё","свои"],"наш":["наша","наше","наши"],"ваш":["ваша","ваше","ваши"],"весь":["вся","всё","все"],"этот":["эта","это","эти"],"тот":["та","то","те"],"один":["одна","одно","одни"]}},"LinguaEL":{"codigo":"el","art_com_proprio":true,"atonos_acus":{"__set__":["τα","την","τις","το","τον"]},"artigo_subst":{"ο":"αυτός","η":"αυτή","οι":"αυτοί","το":"αυτό","τα":"αυτά"},"negacoes":["δεν","μην","μη"],"artigos":["ο","η","οι","οι","το","τα"],"artigo_inicial":"(ο|η|το|οι|τα) ","adverbiais":{"τέλος":"τελικά","ἀρχήν":"αρχικά"},"fixas":{"ταῦτα":"αυτά","τοῦτο":"αυτό","ἐκεῖνα":"εκείνα","ἐκεῖνο":"εκείνο","τάδε":"αυτά","τόδε":"αυτό"},"uns_outros":{"uns":["ο ένας","η μία","άλλοι","άλλες"],"outros":["ο άλλος","η άλλη","άλλοι","άλλες"],"ele":["αυτός","αυτή","αυτοί","αυτές"]},"atonos":{"σε μένα":"μου","εμένα":"με","με":"με","σε σένα":"σου","εσένα":"σε","σε":"σε","σε μας":"μας","μας":"μας","σε σας":"σας","σας":"σας","σε αυτόν":"του","σε αυτήν":"της","σε αυτούς":"τους","σε αυτές":"τους","αυτόν":"τον","αυτήν":"την","αυτούς":"τους","αυτές":"τις","αυτό":"το","αυτά":"τα"},"_ART_CASO":{"nominative":["ο","η","το","οι","οι","τα"],"genitive":["του","της","του","των","των","των"],"accusative":["τον","την","το","τους","τις","τα"],"dative":["στον","στην","στο","στους","στις","στα"],"vocative":["","","","","",""]}},"LinguaJA":{"codigo":"ja","cabeca":"ultima","sem_artigo":true,"objeto_antes":true,"adverbiais":{"τέλος":"最後に","ἀρχήν":"初めに"},"fixas":{"ταῦτα":"これらのこと","τοῦτο":"これ","ἐκεῖνα":"あれらのこと","ἐκεῖνο":"あれ","τάδε":"これらのこと","τόδε":"これ"},"uns_outros":{"uns":["ある者は","ある者は","ある者たちは","ある者たちは"],"outros":["他の者は","他の者は","他の者たちは","他の者たちは"],"ele":["彼は","彼女は","彼らは","彼女らは"]}},"LinguaKO":{"codigo":"ko","cabeca":"ultima","sem_artigo":true,"objeto_antes":true,"adverbiais":{"τέλος":"마침내","ἀρχήν":"처음에"},"fixas":{"ταῦτα":"이것들","τοῦτο":"이것","ἐκεῖνα":"저것들","ἐκεῖνο":"저것","τάδε":"이것들","τόδε":"이것"},"uns_outros":{"uns":["어떤 이는","어떤 이는","어떤 이들은","어떤 이들은"],"outros":["다른 이는","다른 이는","다른 이들은","다른 이들은"],"ele":["그는","그녀는","그들은","그녀들은"]}},"LinguaZH":{"codigo":"zh","sem_artigo":true,"adverbiais":{"τέλος":"最后","ἀρχήν":"起初"},"fixas":{"ταῦτα":"这些事","τοῦτο":"这","ἐκεῖνα":"那些事","ἐκεῖνο":"那","τάδε":"这些事","τόδε":"这"},"uns_outros":{"uns":["有的人","有的人","有的人","有的人"],"outros":["有的人","有的人","有的人","有的人"],"ele":["他","她","他们","她们"]},"_ESTADO":["是","在","有","为","成为","像","属于"]},"LinguaAR":{"codigo":"ar","adj_depois":true,"prefixo_artigo":"ال","adverbiais":{"τέλος":"أخيرًا","ἀρχήν":"في البدء"},"fixas":{"ταῦτα":"هذه الأمور","τοῦτο":"هذا","ἐκεῖνα":"تلك الأمور","ἐκεῖνο":"ذلك","τάδε":"هذه الأمور","τόδε":"هذا"},"uns_outros":{"uns":["أحدهم","إحداهن","بعضهم","بعضهن"],"outros":["الآخر","الأخرى","آخرون","أخريات"],"ele":["هو","هي","هم","هن"]}},"LinguaPT":{"codigo":"pt","art_com_proprio":true,"atonos_acus":{"__set__":["a","as","o","os"]},"adj_depois":true,"artigos":["o","a","os","as"],"artigo_inicial":"(o|a|os|as) ","estar":"estar","em_entrar":"em","fsubj":"fsubj","negacoes":["não"],"uns_outros":{"uns":["um","uma","uns","umas"],"outros":["outro","outra","outros","outras"],"ele":["ele","ela","eles","elas"]},"_TEMPO":{"aor":"perf"}}}});
+  var PYD = pyReviver({"mod":{"CONTRACAO_PRONOME_PT":"de ele>dele|de ela>dela|de eles>deles|de elas>delas|em ele>nele|em ela>nela|em eles>neles|em elas>nelas|de este>deste|de esta>desta|de estes>destes|de estas>destas|em este>neste|em esta>nesta|em estes>nestes|em estas>nestas|de aquele>daquele|de aquela>daquela|de aqueles>daqueles|de aquelas>daquelas|em aquele>naquele|em aquela>naquela|em aqueles>naqueles|em aquelas>naquelas|a aquele>àquele|a aquela>àquela|a aqueles>àqueles|a aquelas>àquelas","_PT_PESSOAS":[[1,false],[2,false],[3,false],[1,true],[2,true],[3,true]],"_PT_REFLEXIVO":["me","te","se","nos","vos","se"],"_PT_TERM":{"ar":{"pres":["o","as","a","amos","ais","am"],"impf":["ava","avas","ava","ávamos","áveis","avam"],"perf":["ei","aste","ou","amos","astes","aram"],"subj":["e","es","e","emos","eis","em"],"simp":["asse","asses","asse","ássemos","ásseis","assem"],"ger":"ando","part":"ado","imp2":"ai"},"er":{"pres":["o","es","e","emos","eis","em"],"impf":["ia","ias","ia","íamos","íeis","iam"],"perf":["i","este","eu","emos","estes","eram"],"subj":["a","as","a","amos","ais","am"],"simp":["esse","esses","esse","êssemos","êsseis","essem"],"ger":"endo","part":"ido","imp2":"ei"},"ir":{"pres":["o","es","e","imos","is","em"],"impf":["ia","ias","ia","íamos","íeis","iam"],"perf":["i","iste","iu","imos","istes","iram"],"subj":["a","as","a","amos","ais","am"],"simp":["isse","isses","isse","íssemos","ísseis","issem"],"ger":"indo","part":"ido","imp2":"i"}},"_PT_FUT":["ei","ás","á","emos","eis","ão"],"_PT_COND":["ia","ias","ia","íamos","íeis","iam"],"_PT_IRREG":{"ser":{"pres":"sou és é somos sois são","impf":"era eras era éramos éreis eram","perf":"fui foste foi fomos fostes foram","subj":"seja sejas seja sejamos sejais sejam","simp":"fosse fosses fosse fôssemos fôsseis fossem","ger":"sendo","part":"sido","imp":"sê sede"},"estar":{"pres":"estou estás está estamos estais estão","perf":"estive estiveste esteve estivemos estivestes estiveram","subj":"esteja estejas esteja estejamos estejais estejam","simp":"estivesse estivesses estivesse estivéssemos estivésseis estivessem","imp":"está estai"},"ter":{"pres":"tenho tens tem temos tendes têm","impf":"tinha tinhas tinha tínhamos tínheis tinham","perf":"tive tiveste teve tivemos tivestes tiveram","subj":"tenha tenhas tenha tenhamos tenhais tenham","simp":"tivesse tivesses tivesse tivéssemos tivésseis tivessem","imp":"tem tende"},"haver":{"pres":"hei hás há havemos haveis hão","perf":"houve houveste houve houvemos houvestes houveram","subj":"haja hajas haja hajamos hajais hajam","simp":"houvesse houvesses houvesse houvéssemos houvésseis houvessem"},"ir":{"pres":"vou vais vai vamos ides vão","impf":"ia ias ia íamos íeis iam","perf":"fui foste foi fomos fostes foram","subj":"vá vás vá vamos vades vão","simp":"fosse fosses fosse fôssemos fôsseis fossem","imp":"vai ide"},"vir":{"pres":"venho vens vem vimos vindes vêm","impf":"vinha vinhas vinha vínhamos vínheis vinham","perf":"vim vieste veio viemos viestes vieram","subj":"venha venhas venha venhamos venhais venham","simp":"viesse viesses viesse viéssemos viésseis viessem","ger":"vindo","part":"vindo","imp":"vem vinde"},"fazer":{"pres":"faço fazes faz fazemos fazeis fazem","perf":"fiz fizeste fez fizemos fizestes fizeram","subj":"faça faças faça façamos façais façam","simp":"fizesse fizesses fizesse fizéssemos fizésseis fizessem","fut":"far","part":"feito","imp":"faze fazei"},"dizer":{"pres":"digo dizes diz dizemos dizeis dizem","perf":"disse disseste disse dissemos dissestes disseram","subj":"diga digas diga digamos digais digam","simp":"dissesse dissesses dissesse disséssemos dissésseis dissessem","fut":"dir","part":"dito","imp":"dize dizei"},"trazer":{"pres":"trago trazes traz trazemos trazeis trazem","perf":"trouxe trouxeste trouxe trouxemos trouxestes trouxeram","subj":"traga tragas traga tragamos tragais tragam","simp":"trouxesse trouxesses trouxesse trouxéssemos trouxésseis trouxessem","fut":"trar","imp":"traze trazei"},"ver":{"pres":"vejo vês vê vemos vedes veem","perf":"vi viste viu vimos vistes viram","subj":"veja vejas veja vejamos vejais vejam","simp":"visse visses visse víssemos vísseis vissem","part":"visto","imp":"vê vede"},"dar":{"pres":"dou dás dá damos dais dão","perf":"dei deste deu demos destes deram","subj":"dê dês dê demos deis deem","simp":"desse desses desse déssemos désseis dessem","imp":"dá dai"},"saber":{"pres":"sei sabes sabe sabemos sabeis sabem","perf":"soube soubeste soube soubemos soubestes souberam","subj":"saiba saibas saiba saibamos saibais saibam","simp":"soubesse soubesses soubesse soubéssemos soubésseis soubessem"},"poder":{"pres":"posso podes pode podemos podeis podem","perf":"pude pudeste pôde pudemos pudestes puderam","subj":"possa possas possa possamos possais possam","simp":"pudesse pudesses pudesse pudéssemos pudésseis pudessem"},"querer":{"pres":"quero queres quer queremos quereis querem","perf":"quis quiseste quis quisemos quisestes quiseram","subj":"queira queiras queira queiramos queirais queiram","simp":"quisesse quisesses quisesse quiséssemos quisésseis quisessem"},"pôr":{"pres":"ponho pões põe pomos pondes põem","impf":"punha punhas punha púnhamos púnheis punham","perf":"pus puseste pôs pusemos pusestes puseram","subj":"ponha ponhas ponha ponhamos ponhais ponham","simp":"pusesse pusesses pusesse puséssemos pusésseis pusessem","fut":"por","ger":"pondo","part":"posto","imp":"põe ponde"},"ler":{"pres":"leio lês lê lemos ledes leem","subj":"leia leias leia leiamos leiais leiam","imp":"lê lede"},"crer":{"pres":"creio crês crê cremos credes creem","subj":"creia creias creia creiamos creiais creiam","imp":"crê crede"},"caber":{"pres":"caibo cabes cabe cabemos cabeis cabem","perf":"coube coubeste coube coubemos coubestes couberam","subj":"caiba caibas caiba caibamos caibais caibam","simp":"coubesse coubesses coubesse coubéssemos coubésseis coubessem"},"valer":{"pres":"valho vales vale valemos valeis valem","subj":"valha valhas valha valhamos valhais valham"},"perder":{"pres":"perco perdes perde perdemos perdeis perdem","subj":"perca percas perca percamos percais percam"},"pedir":{"pres":"peço pedes pede pedimos pedis pedem","subj":"peça peças peça peçamos peçais peçam"},"medir":{"pres":"meço medes mede medimos medis medem","subj":"meça meças meça meçamos meçais meçam"},"ouvir":{"pres":"ouço ouves ouve ouvimos ouvis ouvem","subj":"ouça ouças ouça ouçamos ouçais ouçam"},"rir":{"pres":"rio ris ri rimos rides riem","subj":"ria rias ria riamos riais riam","perf":"ri riste riu rimos ristes riram","imp":"ri ride"},"odiar":{"pres":"odeio odeias odeia odiamos odiais odeiam","subj":"odeie odeies odeie odiemos odieis odeiem"},"ansiar":{"pres":"anseio anseias anseia ansiamos ansiais anseiam","subj":"anseie anseies anseie ansiemos ansieis anseiem"},"construir":{"pres":"construo constróis constrói construímos construís constroem"},"destruir":{"pres":"destruo destróis destrói destruímos destruís destroem"},"requerer":{"pres":"requeiro requeres requer requeremos requereis requerem","subj":"requeira requeiras requeira requeiramos requeirais requeiram"},"prover":{"pres":"provejo provês provê provemos provedes proveem","subj":"proveja provejas proveja provejamos provejais provejam"},"jazer":{"pres":"jazo jazes jaz jazemos jazeis jazem"},"doer":{"pres":"doo dóis dói doemos doeis doem"},"moer":{"pres":"moo móis mói moemos moeis moem"},"reunir":{"pres":"reúno reúnes reúne reunimos reunis reúnem","subj":"reúna reúnas reúna reunamos reunais reúnam"},"proibir":{"pres":"proíbo proíbes proíbe proibimos proibis proíbem","subj":"proíba proíbas proíba proibamos proibais proíbam"},"abrir":{"part":"aberto"},"cobrir":{"part":"coberto"},"escrever":{"part":"escrito"},"morrer":{},"nascer":{}},"_PT_COMPOSTOS":{"pôr":null,"ter":["de","con","ob","man","re","abs","entre","sus"],"vir":["con","inter","pro","sobre","ad"],"fazer":["des","satis","re","contra"],"dizer":["pre","contra","bem","mal","des"],"ver":["pre","re","ante","entre"],"ler":["re"],"crer":["des"],"rir":["sor"],"pedir":["des","im","ex"],"trazer":["re"]},"_PT_E_I":["sentir","mentir","seguir","servir","vestir","ferir","preferir","repetir","despir","competir","advertir","divertir","digerir","conseguir","perseguir","prosseguir","investir","sugerir","inserir","conferir","transferir","referir","proferir","aderir","agredir","progredir","prevenir","refletir","ressentir","consentir","pressentir","desmentir","revestir","travestir","inferir","interferir","deferir","diferir","impelir","repelir","expelir","compelir","seguir","gerir","ingerir"],"_PT_O_U":["dormir","cobrir","descobrir","encobrir","recobrir","tossir","engolir"],"_PT_U_O":["subir","fugir","sacudir","consumir","cuspir","acudir","sumir","bulir","escapulir"],"_PT_FEMININOS":{"__set__":["alma","análise","apoteose","arte","atriz","ave","base","canção","carne","catástrofe","chave","cicatriz","cidade","classe","clave","codorniz","colher","cor","corrente","crise","cruz","doença","dor","eclipse","elipse","escravidão","escuridão","espécie","estação","estrela","face","fase","febre","flor","fome","fonte","foz","frase","frente","fé","gente","grade","gratidão","grei","greve","hidra","hoste","hélice","idade","imagem","imperatriz","irmã","lebre","lei","lente","lição","luz","lã","manhã","mansão","matriz","maçã","mente","meretriz","morte","mulher","multidão","mãe","mão","nave","nação","neve","noite","noz","nuvem","opinião","ordem","origem","paixão","parede","paz","pele","perdiz","planície","plebe","ponte","prisão","prole","raiz","razão","rede","região","religião","romã","rã","sebe","sede","semente","serpente","servidão","solidão","sorte","superfície","sé","série","síntese","tarde","tese","tez","torre","tosse","tribo","verdade","vez","viagem","virgem","visão","vontade","voz","árvore"]},"_PT_MASCULINOS":{"__set__":["alemão","algodão","argonauta","aroma","astronauta","atleta","axioma","bastão","caminhão","capitão","carisma","chão","cidadão","cinema","cisma","clima","cometa","coração","cristão","cão","dia","diadema","dilema","diploma","dogma","drama","déspota","emblema","enigma","escorpião","esquema","estigma","estratagema","fantasma","feijão","grão","guia","hipócrita","idioma","idiota","irmão","jesuíta","ladrão","lema","leão","limão","mamão","mapa","monarca","monograma","nauta","panorama","papa","paradigma","patriarca","peão","pirata","planeta","poema","poeta","prisma","problema","profeta","programa","pária","pão","sabão","sintoma","sistema","sótão","telefonema","tema","teorema","tetrarca","trema","trovão","verão","órgão"]},"_PT_INVARIAVEIS":{"__set__":["atlas","bíceps","fênix","lápis","pires","três","tênis","tórax","vírus","ônibus","ônix"]},"_PT_PREP":{"__set__":["a","ante","ao","aos","após","até","com","como","contra","da","das","de","desde","do","dos","e","em","entre","na","nas","no","nos","ou","para","pela","pelo","perante","por","que","sem","sob","sobre","à","às"]},"_PT_FIXAS":{"__set__":["bem","já","mais","mal","menos","muito","nunca","não","pouco","sempre","tão"]},"_PT_ARTIGOS":{"o":[false,false],"a":[true,false],"os":[false,true],"as":[true,true]},"_PT_COMUNS":["ista","ita","ota","ata","eta","arca","persa","cida","ícola","nauta","ense","ante","ente","inte","crata","grafo","ólogo","jovem","colega","hóspede","cliente","intérprete","mártir","herege","dote"],"_PT_NAO_FLEXIONA":{"__set__":["com","contra","de","em","entre","para","por","que","sem","sob","sobre"]},"_GR_TEMPOS":{"present":"pres","imperfect":"impf","aorist":"aor","perfect":"perf","pluperfect":"mqp","future":"fut","future-perfect":"fut"},"_GR_MODOS":["indicative","subjunctive","optative","imperative","infinitive","participle"],"_GR_PREVERBIOS":["αμφι","αντι","απο","δια","εισ","εκ","εξ","εν","επι","κατα","μετα","παρα","περι","προ","προσ","συν","υπερ","υπο","ανα"],"_GR_DESASPIRA":{"φ":"π","θ":"τ","χ":"κ"},"_GR_TEMATICAS":["ομεθα","ουσιν","ονται","ουμεν","ουμαι","ειται","ομεν","ουσι","ομαι","εσθε","εται","ειτε","ωσιν","εις","ετε","ωσι","ει","ω","η"],"_GR_LEMA_FIM":["ομαι","υμι","ημι","ωμι","αω","εω","οω","ω","ουμαι","ωμαι","μαι"],"_PT_TEMPO_IND":{"pres":"pres","impf":"impf","aor":"perf","perf":"perf","mqp":"mqp","fut":"fut"},"_PT_PART_PASSIVA":{"salvar":"salvo","soltar":"solto","ganhar":"ganho","gastar":"gasto","pagar":"pago","aceitar":"aceito","entregar":"entregue","matar":"morto","prender":"preso","acender":"aceso","eleger":"eleito","imprimir":"impresso","expulsar":"expulso","extinguir":"extinto","morrer":"morto","suspender":"suspenso","benzer":"bento","limpar":"limpo","secar":"seco","fartar":"farto","corromper":"corrupto","submergir":"submerso","inserir":"inserto","omitir":"omisso","salvar-se":"salvo","libertar":"liberto","envolver":"envolto","isentar":"isento","juntar":"junto","enxugar":"enxuto","aceitar-se":"aceito"},"_GR_PARTICIPIOS":[["θεισαισ","θεισ","dative",true,"f"],["ουσαισ","ων","dative",true,"f"],["ουντοσ","ων","genitive",false,"m"],["ουντεσ","ων","nominative",true,"m"],["ουντων","ων","genitive",true,"m"],["ουντασ","ων","accusative",true,"m"],["ουσαισ","ων","dative",true,"f"],["σαντοσ","σασ","genitive",false,"m"],["σαντεσ","σασ","nominative",true,"m"],["σαντων","σασ","genitive",true,"m"],["σαντασ","σασ","accusative",true,"m"],["σασαισ","σασ","dative",true,"f"],["ξαντοσ","ξασ","genitive",false,"m"],["ξαντεσ","ξασ","nominative",true,"m"],["ξαντων","ξασ","genitive",true,"m"],["ξαντασ","ξασ","accusative",true,"m"],["ξασαισ","ξασ","dative",true,"f"],["ψαντοσ","ψασ","genitive",false,"m"],["ψαντεσ","ψασ","nominative",true,"m"],["ψαντων","ψασ","genitive",true,"m"],["ψαντασ","ψασ","accusative",true,"m"],["ψασαισ","ψασ","dative",true,"f"],["θεντοσ","θεισ","genitive",false,"m"],["θεντεσ","θεισ","nominative",true,"m"],["θεντων","θεισ","genitive",true,"m"],["θεντασ","θεισ","accusative",true,"m"],["θεισησ","θεισ","genitive",false,"f"],["θεισαν","θεισ","accusative",false,"f"],["θεισαι","θεισ","nominative",true,"f"],["θεισων","θεισ","genitive",true,"f"],["θεισασ","θεισ","accusative",true,"f"],["θεισιν","θεισ","dative",true,"m"],["κυιαισ","κωσ","dative",true,"f"],["μενοισ","μενοσ","dative",true,"m"],["μενουσ","μενοσ","accusative",true,"m"],["μεναισ","μενοσ","dative",true,"f"],["οντοσ","ων","genitive",false,"m"],["οντεσ","ων","nominative",true,"m"],["οντων","ων","genitive",true,"m"],["οντασ","ων","accusative",true,"m"],["ουσησ","ων","genitive",false,"f"],["ουσαν","ων","accusative",false,"f"],["ουσαι","ων","nominative",true,"f"],["ουσων","ων","genitive",true,"f"],["ουσασ","ων","accusative",true,"f"],["ουσιν","ων","dative",true,"m"],["ουντι","ων","dative",false,"m"],["ουντα","ων","accusative",false,"m"],["ουσησ","ων","genitive",false,"f"],["ουσαν","ων","accusative",false,"f"],["ουσαι","ων","nominative",true,"f"],["ουσων","ων","genitive",true,"f"],["ουσασ","ων","accusative",true,"f"],["ουσιν","ων","dative",true,"m"],["ωντοσ","ων","genitive",false,"m"],["ωντεσ","ων","nominative",true,"m"],["ωντων","ων","genitive",true,"m"],["ωντασ","ων","accusative",true,"m"],["ωσαισ","ων","dative",true,"f"],["σαντι","σασ","dative",false,"m"],["σαντα","σασ","accusative",false,"m"],["σασησ","σασ","genitive",false,"f"],["σασαν","σασ","accusative",false,"f"],["σασαι","σασ","nominative",true,"f"],["σασων","σασ","genitive",true,"f"],["σασασ","σασ","accusative",true,"f"],["σασιν","σασ","dative",true,"m"],["ξαντι","ξασ","dative",false,"m"],["ξαντα","ξασ","accusative",false,"m"],["ξασησ","ξασ","genitive",false,"f"],["ξασαν","ξασ","accusative",false,"f"],["ξασαι","ξασ","nominative",true,"f"],["ξασων","ξασ","genitive",true,"f"],["ξασασ","ξασ","accusative",true,"f"],["ξασιν","ξασ","dative",true,"m"],["ψαντι","ψασ","dative",false,"m"],["ψαντα","ψασ","accusative",false,"m"],["ψασησ","ψασ","genitive",false,"f"],["ψασαν","ψασ","accusative",false,"f"],["ψασαι","ψασ","nominative",true,"f"],["ψασων","ψασ","genitive",true,"f"],["ψασασ","ψασ","accusative",true,"f"],["ψασιν","ψασ","dative",true,"m"],["θεντι","θεισ","dative",false,"m"],["θεντα","θεισ","accusative",false,"m"],["θεισα","θεισ","nominative",false,"f"],["θειση","θεισ","dative",false,"f"],["θεισι","θεισ","dative",true,"m"],["κοτοσ","κωσ","genitive",false,"m"],["κοτεσ","κωσ","nominative",true,"m"],["κοτων","κωσ","genitive",true,"m"],["κοτασ","κωσ","accusative",true,"m"],["κυιασ","κωσ","genitive",false,"f"],["κυιαν","κωσ","accusative",false,"f"],["κυιαι","κωσ","nominative",true,"f"],["κυιων","κωσ","genitive",true,"f"],["κοσιν","κωσ","dative",true,"m"],["μενου","μενοσ","genitive",false,"m"],["μενον","μενοσ","accusative",false,"m"],["μενοι","μενοσ","nominative",true,"m"],["μενων","μενοσ","genitive",true,"m"],["μενησ","μενοσ","genitive",false,"f"],["μενην","μενοσ","accusative",false,"f"],["μεναι","μενοσ","nominative",true,"f"],["μενασ","μενοσ","accusative",true,"f"],["οντι","ων","dative",false,"m"],["οντα","ων","accusative",false,"m"],["ουσα","ων","nominative",false,"f"],["ουση","ων","dative",false,"f"],["ουσι","ων","dative",true,"m"],["ουσα","ων","nominative",false,"f"],["ουση","ων","dative",false,"f"],["ουσι","ων","dative",true,"m"],["ωντι","ων","dative",false,"m"],["ωντα","ων","accusative",false,"m"],["ωσησ","ων","genitive",false,"f"],["ωσαν","ων","accusative",false,"f"],["ωσαι","ων","nominative",true,"f"],["ωσων","ων","genitive",true,"f"],["ωσασ","ων","accusative",true,"f"],["ωσιν","ων","dative",true,"m"],["σασα","σασ","nominative",false,"f"],["σαση","σασ","dative",false,"f"],["σασι","σασ","dative",true,"m"],["ξασα","ξασ","nominative",false,"f"],["ξαση","ξασ","dative",false,"f"],["ξασι","ξασ","dative",true,"m"],["ψασα","ψασ","nominative",false,"f"],["ψαση","ψασ","dative",false,"f"],["ψασι","ψασ","dative",true,"m"],["κοτι","κωσ","dative",false,"m"],["κοτα","κωσ","accusative",false,"m"],["κυια","κωσ","nominative",false,"f"],["κοσι","κωσ","dative",true,"m"],["μενω","μενοσ","dative",false,"m"],["μενη","μενοσ","nominative",false,"f"],["μενα","μενοσ","nominative",true,"n"],["ωσα","ων","nominative",false,"f"],["ωση","ων","dative",false,"f"],["ωσι","ων","dative",true,"m"]],"_FIM_INFINITIVO":[["σασθαι","aor","media"],["ξασθαι","aor","media"],["ψασθαι","aor","media"],["σεσθαι","fut","media"],["ξεσθαι","fut","media"],["εισθαι","pres","media"],["ουσθαι","pres","media"],["θηναι","aor","passiva"],["εσθαι","pres","media"],["ασθαι","pres","media"],["κεναι","perf",null],["σειν","fut",null],["ξειν","fut",null],["ψειν","fut",null],["ειν","pres",null],["σαι","aor",null],["ξαι","aor",null],["ψαι","aor",null]],"_LEMA_INFINITIVO":["ω","ομαι","εω","αω","οω","εομαι","αομαι","οομαι"],"_ENCURTA":{"η":["ε","α"],"ω":["ο"]},"AUTOS_NOM_PT":{"αὐτός":0,"αὐτή":1,"αὐτοί":2,"αὐταί":3},"AUTOS_MESMO_PT":["mesmo","mesma","mesmos","mesmas"],"AUTOS_PROPRIO_PT":["próprio","própria","próprios","próprias"],"AUTOS_PESSOA_PT":{"ἐγώ":"eu","σύ":"tu","ἡμεῖς":"nós","ὑμεῖς":"vós"},"VERBOS_DIZER_GR":["φημί","λέγω","νομίζω","οἴομαι","ἡγέομαι","δοκέω","ἀκούω","πυνθάνομαι"],"FEMININO_COMUM":{"θεός":"θεά"},"DEMONSTRATIVOS_GR":["οὗτος","ἐκεῖνος","ὅδε"],"_PT_ANTEPOSTOS":{"__set__":["algum","alguma","algumas","alguns","ambos","antiga","antigas","antigo","antigos","aquela","aquelas","aquele","aqueles","bela","belas","belo","belos","boa","boas","bom","bons","breve","breves","cada","cadas","cem","cens","certa","certas","certo","certos","cinca","cincas","cinco","cincos","demais","dez","dezes","dois","doze","dozes","duas","essa","essas","esse","esses","esta","estas","este","estes","grande","grandes","justa","justas","justo","justos","longa","longas","longo","longos","mau","maus","mera","meras","mero","meros","mesma","mesmas","mesmo","mesmos","meu","meus","mil","minha","minhas","mis","muita","muitas","muito","muitos","má","más","nenhum","nenhuma","nenhumas","nenhuns","nossa","nossas","nosso","nossos","nova","novas","nove","noves","novo","novos","oita","oitas","oito","oitos","outra","outras","outro","outros","pequena","pequenas","pequeno","pequenos","plena","plenas","pleno","plenos","pobre","pobres","pouca","poucas","pouco","poucos","primeira","primeiras","primeiro","primeiros","própria","próprias","próprio","próprios","qualquer","qualqueres","quanta","quantas","quanto","quantos","quatra","quatras","quatro","quatros","santa","santas","santo","santos","segunda","segundas","segundo","segundos","seis","sete","setes","seu","seus","sua","suas","suma","sumas","sumo","sumos","tais","tal","tanta","tantas","tanto","tantos","terceira","terceiras","terceiro","terceiros","teu","teus","toda","todas","todo","todos","tresa","tresas","três","tua","tuas","um","uma","umas","uns","velha","velhas","velho","velhos","vossa","vossas","vosso","vossos","vária","várias","vário","vários","última","últimas","último","últimos","única","únicas","único","únicos"]},"_ES_TERM":{"ar":{"pres":"o as a amos áis an","impf":"aba abas aba ábamos abais aban","perf":"é aste ó amos asteis aron","subj":"e es e emos éis en","ger":"ando","part":"ado","imp2":"ad"},"er":{"pres":"o es e emos éis en","impf":"ía ías ía íamos íais ían","perf":"í iste ió imos isteis ieron","subj":"a as a amos áis an","ger":"iendo","part":"ido","imp2":"ed"},"ir":{"pres":"o es e imos ís en","impf":"ía ías ía íamos íais ían","perf":"í iste ió imos isteis ieron","subj":"a as a amos áis an","ger":"iendo","part":"ido","imp2":"id"}},"_ES_FUT":"é ás á emos éis án","_ES_COND":"ía ías ía íamos íais ían","_ES_IRREG":{"ser":{"pres":"soy eres es somos sois son","impf":"era eras era éramos erais eran","perf":"fui fuiste fue fuimos fuisteis fueron","subj":"sea seas sea seamos seáis sean","imp":"sé sed","part":"sido","ger":"siendo"},"estar":{"pres":"estoy estás está estamos estáis están","perf":"estuve estuviste estuvo estuvimos estuvisteis estuvieron","subj":"esté estés esté estemos estéis estén","imp":"está estad"},"ir":{"pres":"voy vas va vamos vais van","impf":"iba ibas iba íbamos ibais iban","perf":"fui fuiste fue fuimos fuisteis fueron","subj":"vaya vayas vaya vayamos vayáis vayan","imp":"ve id","ger":"yendo"},"haber":{"pres":"he has ha hemos habéis han","perf":"hube hubiste hubo hubimos hubisteis hubieron","subj":"haya hayas haya hayamos hayáis hayan","fut":"habr"},"tener":{"pres":"tengo tienes tiene tenemos tenéis tienen","perf":"tuve tuviste tuvo tuvimos tuvisteis tuvieron","subj":"tenga tengas tenga tengamos tengáis tengan","fut":"tendr","imp":"ten tened"},"hacer":{"pres":"hago haces hace hacemos hacéis hacen","perf":"hice hiciste hizo hicimos hicisteis hicieron","subj":"haga hagas haga hagamos hagáis hagan","fut":"har","part":"hecho","imp":"haz haced"},"decir":{"pres":"digo dices dice decimos decís dicen","perf":"dije dijiste dijo dijimos dijisteis dijeron","subj":"diga digas diga digamos digáis digan","fut":"dir","part":"dicho","ger":"diciendo","imp":"di decid"},"venir":{"pres":"vengo vienes viene venimos venís vienen","perf":"vine viniste vino vinimos vinisteis vinieron","subj":"venga vengas venga vengamos vengáis vengan","fut":"vendr","ger":"viniendo","imp":"ven venid"},"poder":{"pres":"puedo puedes puede podemos podéis pueden","perf":"pude pudiste pudo pudimos pudisteis pudieron","subj":"pueda puedas pueda podamos podáis puedan","fut":"podr","ger":"pudiendo"},"querer":{"pres":"quiero quieres quiere queremos queréis quieren","perf":"quise quisiste quiso quisimos quisisteis quisieron","subj":"quiera quieras quiera queramos queráis quieran","fut":"querr"},"saber":{"pres":"sé sabes sabe sabemos sabéis saben","perf":"supe supiste supo supimos supisteis supieron","subj":"sepa sepas sepa sepamos sepáis sepan","fut":"sabr"},"poner":{"pres":"pongo pones pone ponemos ponéis ponen","perf":"puse pusiste puso pusimos pusisteis pusieron","subj":"ponga pongas ponga pongamos pongáis pongan","fut":"pondr","part":"puesto","imp":"pon poned"},"dar":{"pres":"doy das da damos dais dan","perf":"di diste dio dimos disteis dieron","subj":"dé des dé demos deis den"},"ver":{"pres":"veo ves ve vemos veis ven","impf":"veía veías veía veíamos veíais veían","perf":"vi viste vio vimos visteis vieron","subj":"vea veas vea veamos veáis vean","part":"visto"},"salir":{"pres":"salgo sales sale salimos salís salen","subj":"salga salgas salga salgamos salgáis salgan","fut":"saldr","imp":"sal salid"},"traer":{"pres":"traigo traes trae traemos traéis traen","perf":"traje trajiste trajo trajimos trajisteis trajeron","subj":"traiga traigas traiga traigamos traigáis traigan","ger":"trayendo","part":"traído"},"oír":{"pres":"oigo oyes oye oímos oís oyen","perf":"oí oíste oyó oímos oísteis oyeron","subj":"oiga oigas oiga oigamos oigáis oigan","ger":"oyendo","part":"oído","imp":"oye oíd"},"caer":{"pres":"caigo caes cae caemos caéis caen","perf":"caí caíste cayó caímos caísteis cayeron","subj":"caiga caigas caiga caigamos caigáis caigan","ger":"cayendo","part":"caído"},"jugar":{"pres":"juego juegas juega jugamos jugáis juegan","subj":"juegue juegues juegue juguemos juguéis jueguen"},"andar":{"perf":"anduve anduviste anduvo anduvimos anduvisteis anduvieron"},"caber":{"pres":"quepo cabes cabe cabemos cabéis caben","perf":"cupe cupiste cupo cupimos cupisteis cupieron","subj":"quepa quepas quepa quepamos quepáis quepan","fut":"cabr"},"valer":{"pres":"valgo vales vale valemos valéis valen","subj":"valga valgas valga valgamos valgáis valgan","fut":"valdr"},"morir":{"part":"muerto"},"volver":{"part":"vuelto"},"escribir":{"part":"escrito"},"abrir":{"part":"abierto"},"romper":{"part":"roto"},"cubrir":{"part":"cubierto"},"resolver":{"part":"resuelto"},"freír":{"part":"frito"},"imprimir":{"part":"impreso"},"describir":{"part":"descrito"},"devolver":{"part":"devuelto"},"envolver":{"part":"envuelto"},"descubrir":{"part":"descubierto"},"prescribir":{"part":"prescrito"},"leer":{"perf":"leí leíste leyó leímos leísteis leyeron","ger":"leyendo","part":"leído"},"creer":{"perf":"creí creíste creyó creímos creísteis creyeron","ger":"creyendo","part":"creído"},"reír":{"pres":"río ríes ríe reímos reís ríen","perf":"reí reíste rio reímos reísteis rieron","subj":"ría rías ría riamos riáis rían","ger":"riendo","part":"reído"}},"_ES_COMPOSTOS":{"tener":["con","de","ob","man","re","sos","abs","entre","a"],"venir":["con","inter","pro","sobre","pre","re","ad"],"poner":["com","dis","ex","im","o","pro","su","de","re","pos","trans","contra","inter","yux","sobre"],"hacer":["des","re","satis","contra"],"decir":["pre","contra","ben","mal"],"traer":["a","con","dis","ex","sus","re","sub"],"ver":["pre","re","entre"],"caer":["de","re"],"salir":["sobre"],"volver":["de","en","re"],"escribir":["de","ins","pres","pros","sus","trans","sobre","circun","ad"],"cubrir":["des","en","re"],"oír":["des"],"reír":["son"]},"_ES_E_IE":{"__set__":["acertar","advertir","alentar","apretar","arrepentir","ascender","atender","atravesar","calentar","cerrar","comenzar","concertar","conferir","confesar","consentir","convertir","defender","descender","desconcertar","despertar","diferir","digerir","discernir","divertir","empezar","encender","entender","enterrar","extender","fregar","gobernar","helar","herir","hervir","inferir","ingerir","invertir","manifestar","mentir","negar","nevar","pensar","perder","preferir","pretender","quebrar","querer","recomendar","referir","regar","requerir","segar","sembrar","sentar","sentir","serrar","sugerir","temblar","tender","tentar","transferir","tropezar"]},"_ES_O_UE":{"__set__":["absolver","acordar","acostar","almorzar","aprobar","avergonzar","colgar","comprobar","conmover","consolar","contar","costar","degollar","demostrar","devolver","disolver","doler","dormir","encontrar","envolver","esforzar","forzar","llover","morder","morir","mostrar","mover","poblar","probar","promover","recordar","recostar","reforzar","remover","renovar","resolver","resonar","rodar","rogar","soler","soltar","sonar","soñar","torcer","tostar","trocar","tronar","volar","volcar","volver"]},"_ES_E_I":{"__set__":["ceñir","competir","conseguir","corregir","derretir","despedir","elegir","expedir","gemir","impedir","investir","medir","pedir","perseguir","proseguir","rendir","repetir","revestir","reñir","seguir","servir","sonreír","teñir","vestir"]},"_ES_PREP":{"__set__":["a","al","ante","bajo","como","con","contra","de","del","desde","en","entre","hasta","o","para","por","que","sin","sobre","tras","y"]},"_IT_TERM":{"are":{"pres":"o i a iamo ate ano","impf":"avo avi ava avamo avate avano","perf":"ai asti ò ammo aste arono","subj":"i i i iamo iate ino","ger":"ando","part":"ato","imp":"a ate","fut":"er"},"ere":{"pres":"o i e iamo ete ono","impf":"evo evi eva evamo evate evano","perf":"ei esti é emmo este erono","subj":"a a a iamo iate ano","ger":"endo","part":"uto","imp":"i ete","fut":"er"},"ire":{"pres":"o i e iamo ite ono","impf":"ivo ivi iva ivamo ivate ivano","perf":"ii isti ì immo iste irono","subj":"a a a iamo iate ano","ger":"endo","part":"ito","imp":"i ite","fut":"ir"}},"_IT_FUT":"ò ai à emo ete anno","_IT_COND":"ei esti ebbe emmo este ebbero","_IT_IRREG":{"essere":{"pres":"sono sei è siamo siete sono","impf":"ero eri era eravamo eravate erano","perf":"fui fosti fu fummo foste furono","fut":"sar","subj":"sia sia sia siamo siate siano","ger":"essendo","part":"stato","imp":"sii siate"},"avere":{"pres":"ho hai ha abbiamo avete hanno","perf":"ebbi avesti ebbe avemmo aveste ebbero","fut":"avr","subj":"abbia abbia abbia abbiamo abbiate abbiano","imp":"abbi abbiate"},"andare":{"pres":"vado vai va andiamo andate vanno","fut":"andr","subj":"vada vada vada andiamo andiate vadano","imp":"va' andate"},"fare":{"pres":"faccio fai fa facciamo fate fanno","impf":"facevo facevi faceva facevamo facevate facevano","perf":"feci facesti fece facemmo faceste fecero","fut":"far","subj":"faccia faccia faccia facciamo facciate facciano","ger":"facendo","part":"fatto","imp":"fa' fate"},"dire":{"pres":"dico dici dice diciamo dite dicono","impf":"dicevo dicevi diceva dicevamo dicevate dicevano","perf":"dissi dicesti disse dicemmo diceste dissero","fut":"dir","subj":"dica dica dica diciamo diciate dicano","ger":"dicendo","part":"detto","imp":"di' dite"},"venire":{"pres":"vengo vieni viene veniamo venite vengono","perf":"venni venisti venne venimmo veniste vennero","fut":"verr","subj":"venga venga venga veniamo veniate vengano","part":"venuto"},"tenere":{"pres":"tengo tieni tiene teniamo tenete tengono","perf":"tenni tenesti tenne tenemmo teneste tennero","fut":"terr","subj":"tenga tenga tenga teniamo teniate tengano"},"potere":{"pres":"posso puoi può possiamo potete possono","fut":"potr","subj":"possa possa possa possiamo possiate possano"},"volere":{"pres":"voglio vuoi vuole vogliamo volete vogliono","perf":"volli volesti volle volemmo voleste vollero","fut":"vorr","subj":"voglia voglia voglia vogliamo vogliate vogliano"},"dovere":{"pres":"devo devi deve dobbiamo dovete devono","fut":"dovr","subj":"debba debba debba dobbiamo dobbiate debbano"},"sapere":{"pres":"so sai sa sappiamo sapete sanno","perf":"seppi sapesti seppe sapemmo sapeste seppero","fut":"sapr","subj":"sappia sappia sappia sappiamo sappiate sappiano","imp":"sappi sappiate"},"dare":{"pres":"do dai dà diamo date danno","perf":"diedi desti diede demmo deste diedero","fut":"dar","subj":"dia dia dia diamo diate diano","imp":"da' date"},"stare":{"pres":"sto stai sta stiamo state stanno","perf":"stetti stesti stette stemmo steste stettero","fut":"star","subj":"stia stia stia stiamo stiate stiano","imp":"sta' state"},"vedere":{"perf":"vidi vedesti vide vedemmo vedeste videro","fut":"vedr","part":"visto"},"uscire":{"pres":"esco esci esce usciamo uscite escono","subj":"esca esca esca usciamo usciate escano"},"salire":{"pres":"salgo sali sale saliamo salite salgono","subj":"salga salga salga saliamo saliate salgano"},"rimanere":{"pres":"rimango rimani rimane rimaniamo rimanete rimangono","fut":"rimarr","subj":"rimanga rimanga rimanga rimaniamo rimaniate rimangano"},"morire":{"pres":"muoio muori muore moriamo morite muoiono","part":"morto","subj":"muoia muoia muoia moriamo moriate muoiano"},"bere":{"pres":"bevo bevi beve beviamo bevete bevono","impf":"bevevo bevevi beveva bevevamo bevevate bevevano","perf":"bevvi bevesti bevve bevemmo beveste bevvero","fut":"berr","ger":"bevendo","part":"bevuto","subj":"beva beva beva beviamo beviate bevano"},"porre":{"pres":"pongo poni pone poniamo ponete pongono","impf":"ponevo ponevi poneva ponevamo ponevate ponevano","perf":"posi ponesti pose ponemmo poneste posero","fut":"porr","ger":"ponendo","part":"posto","subj":"ponga ponga ponga poniamo poniate pongano","imp":"poni ponete"},"durre":{"pres":"duco duci duce duciamo ducete ducono","impf":"ducevo ducevi duceva ducevamo ducevate ducevano","perf":"dussi ducesti dusse ducemmo duceste dussero","fut":"durr","ger":"ducendo","part":"dotto","subj":"duca duca duca duciamo duciate ducano","imp":"duci ducete"},"trarre":{"pres":"traggo trai trae traiamo traete traggono","impf":"traevo traevi traeva traevamo traevate traevano","perf":"trassi traesti trasse traemmo traeste trassero","fut":"trarr","ger":"traendo","part":"tratto","subj":"tragga tragga tragga traiamo traiate traggano"},"sciogliere":{"pres":"sciolgo sciogli scioglie sciogliamo sciogliete sciolgono","subj":"sciolga sciolga sciolga sciogliamo sciogliate sciolgano"},"scegliere":{"pres":"scelgo scegli sceglie scegliamo scegliete scelgono","subj":"scelga scelga scelga scegliamo scegliate scelgano"},"togliere":{"pres":"tolgo togli toglie togliamo togliete tolgono","subj":"tolga tolga tolga togliamo togliate tolgano"},"cogliere":{"pres":"colgo cogli coglie cogliamo cogliete colgono","subj":"colga colga colga cogliamo cogliate colgano"},"sedere":{"pres":"siedo siedi siede sediamo sedete siedono","subj":"sieda sieda sieda sediamo sediate siedano"},"parere":{"pres":"paio pari pare paiamo parete paiono","fut":"parr"},"piacere":{"pres":"piaccio piaci piace piacciamo piacete piacciono"},"tacere":{"pres":"taccio taci tace tacciamo tacete tacciono"},"valere":{"pres":"valgo vali vale valiamo valete valgono","fut":"varr"},"apparire":{"pres":"appaio appari appare appariamo apparite appaiono"},"cuocere":{"pres":"cuocio cuoci cuoce cuociamo cuocete cuociono"},"nuocere":{"pres":"nuoccio nuoci nuoce nuociamo nuocete nuocciono"},"udire":{"pres":"odo odi ode udiamo udite odono","subj":"oda oda oda udiamo udiate odano"}},"_IT_REMOTO":{"prendere":["pres","preso"],"mettere":["mis","messo"],"scrivere":["scriss","scritto"],"leggere":["less","letto"],"vivere":["viss","vissuto"],"chiedere":["chies","chiesto"],"rispondere":["rispos","risposto"],"correre":["cors","corso"],"vincere":["vins","vinto"],"perdere":["pers","perso"],"uccidere":["uccis","ucciso"],"decidere":["decis","deciso"],"chiudere":["chius","chiuso"],"nascere":["nacqu","nato"],"conoscere":["conobb","conosciuto"],"crescere":["crebb","cresciuto"],"cadere":["cadd","caduto"],"rompere":["rupp","rotto"],"muovere":["moss","mosso"],"piangere":["pians","pianto"],"giungere":["giuns","giunto"],"porgere":["pors","porto"],"spingere":["spins","spinto"],"dipingere":["dipins","dipinto"],"accendere":["aces","acceso"],"scendere":["sces","sceso"],"difendere":["difes","difeso"],"offendere":["offes","offeso"],"rendere":["res","reso"],"spendere":["spes","speso"],"ridere":["ris","riso"],"dividere":["divis","diviso"],"nascondere":["nascos","nascosto"],"mordere":["mors","morso"],"spegnere":["spens","spento"],"piacere":["piacqu","piaciuto"],"tacere":["tacqu","taciuto"],"valere":["vals","valso"],"parere":["parv","parso"],"cuocere":["coss","cotto"],"discutere":["discuss","discusso"],"esprimere":["espress","espresso"],"apparire":["apparv","apparso"],"sciogliere":["sciols","sciolto"],"scegliere":["scels","scelto"],"togliere":["tols","tolto"],"cogliere":["cols","colto"],"tenere":["tenn","tenuto"],"venire":["venn","venuto"],"volere":["voll","voluto"],"sapere":["sepp","saputo"],"vedere":["vid","visto"],"rimanere":["rimas","rimasto"],"bere":["bevv","bevuto"],"fare":["fec","fatto"],"dire":["diss","detto"],"porre":["pos","posto"],"durre":["duss","dotto"],"trarre":["trass","tratto"],"stringere":["strins","stretto"],"fingere":["fins","finto"],"volgere":["vols","volto"],"sorgere":["sors","sorto"],"scorgere":["scors","scorto"],"assumere":["assuns","assunto"],"redimere":["redens","redento"],"uccidere ":["uccis","ucciso"],"fondere":["fus","fuso"],"invadere":["invas","invaso"],"evadere":["evas","evaso"],"persuadere":["persuas","persuaso"],"radere":["ras","raso"],"ledere":["les","leso"],"conquidere":["conquis","conquiso"],"affiggere":["affiss","affisso"],"friggere":["friss","fritto"],"reggere":["ress","retto"],"proteggere":["protess","protetto"],"distruggere":["distruss","distrutto"],"struggere":["struss","strutto"],"trafiggere":["trafiss","trafitto"],"sconfiggere":["sconfiss","sconfitto"],"mungere":["muns","munto"],"pungere":["puns","punto"],"ungere":["uns","unto"],"torcere":["tors","torto"]},"_IT_PART":{"aprire":"aperto","offrire":"offerto","coprire":"coperto","soffrire":"sofferto","morire":"morto","essere":"stato","scoprire":"scoperto","ricoprire":"ricoperto"},"_IT_PREFIXOS":["ri","com","con","per","pro","am","ap","pre","di","sor","ac","sop","trat","ot","man","sos","dis","ap","ad","in","e","s","de","pos","sup","es","im","op","trasm","sotto","inter","contrad","contraf","sottom","tras","ab","a","o","re","sod","contro","intro","pro","se","con","estra","di","de","at","con","pre","bene","male","sovra","sopra"],"_IT_ISC":{"__set__":["abolire","aderire","agire","ammonire","arricchire","attribuire","bandire","capire","chiarire","colpire","condire","contribuire","costruire","custodire","definire","digerire","diminuire","distribuire","esaurire","eseguire","fallire","ferire","finire","fiorire","fornire","garantire","gestire","gradire","guarire","impallidire","impedire","inghiottire","inserire","intuire","istruire","largire","nutrire","obbedire","percepire","perire","preferire","proibire","pulire","punire","reagire","restituire","riferire","seppellire","smarrire","sostituire","sparire","spedire","stabilire","stupire","suggerire","tradire","trasferire","ubbidire","unire","zittire"]},"_IT_ESSERE":{"__set__":["accadere","andare","apparire","arrivare","cadere","correre","crescere","divenire","diventare","entrare","essere","fuggire","giungere","morire","nascere","partire","restare","rimanere","ritornare","salire","scendere","sembrare","sorgere","sparire","stare","succedere","tornare","uscire","venire"]},"_IT_PREP":{"__set__":["a","agli","ai","al","alla","alle","che","come","con","contro","da","dal","dalla","degli","dei","del","della","delle","dello","di","e","fra","in","negli","nei","nel","nella","nelle","o","per","senza","sopra","sotto","su","sul","sulla","tra","verso"]},"_FR_IRREG":{"être":{"pres":"suis es est sommes êtes sont","impf":"ét","ps":["f","u"],"fut":"ser","subj":"sois sois soit soyons soyez soient","part":"été","ger":"étant","imp":"sois soyez"},"avoir":{"pres":"ai as a avons avez ont","impf":"av","ps":["e","u"],"fut":"aur","subj":"aie aies ait ayons ayez aient","part":"eu","ger":"ayant","imp":"aie ayez"},"aller":{"pres":"vais vas va allons allez vont","fut":"ir","subj":"aille ailles aille allions alliez aillent","imp":"va allez"},"faire":{"pres":"fais fais fait faisons faites font","impf":"fais","ps":["f","i"],"fut":"fer","subj":"fasse fasses fasse fassions fassiez fassent","part":"fait","ger":"faisant","imp":"fais faites"},"dire":{"pres":"dis dis dit disons dites disent","impf":"dis","ps":["d","i"],"part":"dit","ger":"disant","imp":"dis dites"},"venir":{"pres":"viens viens vient venons venez viennent","ps":["v","in"],"fut":"viendr","subj":"vienne viennes vienne venions veniez viennent","part":"venu"},"tenir":{"pres":"tiens tiens tient tenons tenez tiennent","ps":["t","in"],"fut":"tiendr","subj":"tienne tiennes tienne tenions teniez tiennent","part":"tenu"},"pouvoir":{"pres":"peux peux peut pouvons pouvez peuvent","ps":["p","u"],"fut":"pourr","subj":"puisse puisses puisse puissions puissiez puissent","part":"pu"},"vouloir":{"pres":"veux veux veut voulons voulez veulent","ps":["voul","u"],"fut":"voudr","subj":"veuille veuilles veuille voulions vouliez veuillent","part":"voulu","imp":"veuille veuillez"},"savoir":{"pres":"sais sais sait savons savez savent","ps":["s","u"],"fut":"saur","subj":"sache saches sache sachions sachiez sachent","part":"su","ger":"sachant","imp":"sache sachez"},"devoir":{"pres":"dois dois doit devons devez doivent","ps":["d","u"],"fut":"devr","subj":"doive doives doive devions deviez doivent","part":"dû"},"voir":{"pres":"vois vois voit voyons voyez voient","ps":["v","i"],"fut":"verr","subj":"voie voies voie voyions voyiez voient","part":"vu"},"prendre":{"pres":"prends prends prend prenons prenez prennent","ps":["pr","i"],"subj":"prenne prennes prenne prenions preniez prennent","part":"pris"},"mettre":{"pres":"mets mets met mettons mettez mettent","ps":["m","i"],"part":"mis"},"croire":{"pres":"crois crois croit croyons croyez croient","ps":["cr","u"],"subj":"croie croies croie croyions croyiez croient","part":"cru"},"boire":{"pres":"bois bois boit buvons buvez boivent","ps":["b","u"],"subj":"boive boives boive buvions buviez boivent","part":"bu"},"écrire":{"pres":"écris écris écrit écrivons écrivez écrivent","ps":["écriv","i"],"part":"écrit"},"lire":{"pres":"lis lis lit lisons lisez lisent","ps":["l","u"],"part":"lu"},"rire":{"pres":"ris ris rit rions riez rient","ps":["r","i"],"part":"ri"},"suivre":{"pres":"suis suis suit suivons suivez suivent","ps":["suiv","i"],"part":"suivi"},"vivre":{"pres":"vis vis vit vivons vivez vivent","ps":["véc","u"],"part":"vécu"},"connaître":{"pres":"connais connais connaît connaissons connaissez connaissent","ps":["conn","u"],"part":"connu"},"paraître":{"pres":"parais parais paraît paraissons paraissez paraissent","ps":["par","u"],"part":"paru"},"naître":{"pres":"nais nais naît naissons naissez naissent","ps":["naqu","i"],"part":"né"},"plaire":{"pres":"plais plais plaît plaisons plaisez plaisent","ps":["pl","u"],"part":"plu"},"taire":{"pres":"tais tais tait taisons taisez taisent","ps":["t","u"],"part":"tu"},"mourir":{"pres":"meurs meurs meurt mourons mourez meurent","ps":["mour","u"],"fut":"mourr","subj":"meure meures meure mourions mouriez meurent","part":"mort"},"courir":{"pres":"cours cours court courons courez courent","ps":["cour","u"],"fut":"courr","part":"couru"},"fuir":{"pres":"fuis fuis fuit fuyons fuyez fuient","ps":["fu","i"],"subj":"fuie fuies fuie fuyions fuyiez fuient","part":"fui"},"acquérir":{"pres":"acquiers acquiers acquiert acquérons acquérez acquièrent","ps":["acqu","i"],"fut":"acquerr","subj":"acquière acquières acquière acquérions acquériez acquièrent","part":"acquis"},"recevoir":{"pres":"reçois reçois reçoit recevons recevez reçoivent","ps":["reç","u"],"fut":"recevr","subj":"reçoive reçoives reçoive recevions receviez reçoivent","part":"reçu"},"valoir":{"pres":"vaux vaux vaut valons valez valent","ps":["val","u"],"fut":"vaudr","subj":"vaille vailles vaille valions valiez vaillent","part":"valu"},"falloir":{"pres":"faut faut faut faut faut faut","ps":["fall","u"],"fut":"faudr","part":"fallu"},"asseoir":{"pres":"assieds assieds assied asseyons asseyez asseyent","ps":["ass","i"],"fut":"assiér","part":"assis"},"vaincre":{"pres":"vaincs vaincs vainc vainquons vainquez vainquent","ps":["vainqu","i"],"part":"vaincu"},"conclure":{"pres":"conclus conclus conclut concluons concluez concluent","ps":["concl","u"],"part":"conclu"},"résoudre":{"pres":"résous résous résout résolvons résolvez résolvent","ps":["résol","u"],"part":"résolu"},"envoyer":{"fut":"enverr"},"ouvrir":{"part":"ouvert"},"offrir":{"part":"offert"},"couvrir":{"part":"couvert"},"souffrir":{"part":"souffert"},"cueillir":{"fut":"cueiller"}},"_FR_COMPOSTOS":{"venir":["con","de","inter","pré","pro","re","sou","sur","ad","par","contre","sur"],"tenir":["ap","con","dé","ob","main","re","sou","abs","entre","at"],"prendre":["com","ap","re","sur","entre","dé","é"],"mettre":["ad","com","dé","o","per","pro","re","sou","trans","ad","s'en"],"faire":["dé","re","satis","contre","par","sur"],"dire":["contre","inter","pré","re","mé"],"voir":["pré","re","entre","pour"],"écrire":["dé","ins","pres","pros","sous","trans","ré"],"suivre":["pour","pour"],"vivre":["re","sur"],"connaître":["re","mé"],"paraître":["ap","com","dis","re"],"courir":["ac","con","dis","par","re","se","en"],"mourir":[],"fuir":["en","s'en"],"recevoir":[],"ouvrir":["ré","entr"],"couvrir":["dé","re","re"],"offrir":[],"croire":[],"battre":["com","dé","a","re","s'"],"rompre":["cor","inter"],"conclure":["ex","in"]},"_FR_DOBRA":{"__set__":["appeler","cacheter","feuilleter","ficeler","jeter","niveler","projeter","rappeler","rejeter","renouveler","épeler","étinceler"]},"_FR_TROIS_IR":{"__set__":["accueillir","acquérir","appartenir","assaillir","bouillir","conquérir","consentir","contenir","convenir","courir","couvrir","cueillir","desservir","devenir","dormir","découvrir","détenir","endormir","enfuir","entretenir","faillir","fuir","intervenir","maintenir","mentir","mourir","obtenir","offrir","ouvrir","partir","parvenir","pressentir","provenir","prévenir","recouvrir","recueillir","repartir","requérir","ressentir","ressortir","retenir","revenir","sentir","servir","sortir","souffrir","soutenir","souvenir","subvenir","survenir","tenir","tressaillir","venir","vêtir"]},"_FR_ETRE":{"__set__":["aller","arriver","descendre","devenir","entrer","intervenir","monter","mourir","naître","partir","parvenir","passer","rester","retourner","revenir","sortir","tomber","venir"]},"_FR_PREP":{"__set__":["après","au","aux","avant","avec","chez","comme","contre","d'","dans","de","depuis","des","devant","du","en","entre","et","jusqu","ou","par","pour","que","sans","sous","sur","vers","à"]},"_EN_IRREG":{"arise":["arose","arisen"],"awake":["awoke","awoken"],"be":["was","been"],"bear":["bore","borne"],"beat":["beat","beaten"],"become":["became","become"],"begin":["began","begun"],"bend":["bent","bent"],"bind":["bound","bound"],"bite":["bit","bitten"],"bleed":["bled","bled"],"blow":["blew","blown"],"break":["broke","broken"],"breed":["bred","bred"],"bring":["brought","brought"],"build":["built","built"],"burn":["burnt","burnt"],"burst":["burst","burst"],"buy":["bought","bought"],"cast":["cast","cast"],"catch":["caught","caught"],"choose":["chose","chosen"],"cling":["clung","clung"],"come":["came","come"],"cost":["cost","cost"],"creep":["crept","crept"],"cut":["cut","cut"],"deal":["dealt","dealt"],"dig":["dug","dug"],"do":["did","done"],"draw":["drew","drawn"],"dream":["dreamt","dreamt"],"drink":["drank","drunk"],"drive":["drove","driven"],"dwell":["dwelt","dwelt"],"eat":["ate","eaten"],"fall":["fell","fallen"],"feed":["fed","fed"],"feel":["felt","felt"],"fight":["fought","fought"],"find":["found","found"],"flee":["fled","fled"],"fling":["flung","flung"],"fly":["flew","flown"],"forbid":["forbade","forbidden"],"forget":["forgot","forgotten"],"forgive":["forgave","forgiven"],"forsake":["forsook","forsaken"],"freeze":["froze","frozen"],"get":["got","got"],"give":["gave","given"],"go":["went","gone"],"grind":["ground","ground"],"grow":["grew","grown"],"hang":["hung","hung"],"have":["had","had"],"hear":["heard","heard"],"hide":["hid","hidden"],"hit":["hit","hit"],"hold":["held","held"],"hurt":["hurt","hurt"],"keep":["kept","kept"],"kneel":["knelt","knelt"],"know":["knew","known"],"lay":["laid","laid"],"lead":["led","led"],"lean":["leant","leant"],"leap":["leapt","leapt"],"learn":["learnt","learnt"],"leave":["left","left"],"lend":["lent","lent"],"let":["let","let"],"lie":["lay","lain"],"light":["lit","lit"],"lose":["lost","lost"],"make":["made","made"],"mean":["meant","meant"],"meet":["met","met"],"pay":["paid","paid"],"put":["put","put"],"quit":["quit","quit"],"read":["read","read"],"rend":["rent","rent"],"rid":["rid","rid"],"ride":["rode","ridden"],"ring":["rang","rung"],"rise":["rose","risen"],"run":["ran","run"],"say":["said","said"],"see":["saw","seen"],"seek":["sought","sought"],"sell":["sold","sold"],"send":["sent","sent"],"set":["set","set"],"sew":["sewed","sewn"],"shake":["shook","shaken"],"shed":["shed","shed"],"shine":["shone","shone"],"shoot":["shot","shot"],"show":["showed","shown"],"shrink":["shrank","shrunk"],"shut":["shut","shut"],"sing":["sang","sung"],"sink":["sank","sunk"],"sit":["sat","sat"],"slay":["slew","slain"],"sleep":["slept","slept"],"slide":["slid","slid"],"sling":["slung","slung"],"smite":["smote","smitten"],"sow":["sowed","sown"],"speak":["spoke","spoken"],"speed":["sped","sped"],"spend":["spent","spent"],"spill":["spilt","spilt"],"spin":["spun","spun"],"spit":["spat","spat"],"split":["split","split"],"spread":["spread","spread"],"spring":["sprang","sprung"],"stand":["stood","stood"],"steal":["stole","stolen"],"stick":["stuck","stuck"],"sting":["stung","stung"],"stink":["stank","stunk"],"stride":["strode","stridden"],"strike":["struck","struck"],"string":["strung","strung"],"strive":["strove","striven"],"swear":["swore","sworn"],"sweep":["swept","swept"],"swell":["swelled","swollen"],"swim":["swam","swum"],"swing":["swung","swung"],"take":["took","taken"],"teach":["taught","taught"],"tear":["tore","torn"],"tell":["told","told"],"think":["thought","thought"],"throw":["threw","thrown"],"thrust":["thrust","thrust"],"tread":["trod","trodden"],"understand":["understood","understood"],"wake":["woke","woken"],"wear":["wore","worn"],"weave":["wove","woven"],"weep":["wept","wept"],"win":["won","won"],"wind":["wound","wound"],"withdraw":["withdrew","withdrawn"],"wring":["wrung","wrung"],"write":["wrote","written"],"overcome":["overcame","overcome"],"undergo":["underwent","undergone"],"undertake":["undertook","undertaken"],"withstand":["withstood","withstood"],"foretell":["foretold","foretold"],"foresee":["foresaw","foreseen"],"mislead":["misled","misled"],"outrun":["outran","outrun"],"overtake":["overtook","overtaken"],"overthrow":["overthrew","overthrown"],"uphold":["upheld","upheld"],"behold":["beheld","beheld"],"beget":["begot","begotten"],"bid":["bade","bidden"],"cleave":["cleft","cleft"],"abide":["abode","abode"],"befall":["befell","befallen"],"beseech":["besought","besought"],"forgo":["forwent","forgone"],"partake":["partook","partaken"],"seethe":["seethed","seethed"],"smell":["smelt","smelt"],"spoil":["spoilt","spoilt"],"wet":["wet","wet"],"upset":["upset","upset"],"bet":["bet","bet"],"broadcast":["broadcast","broadcast"],"forecast":["forecast","forecast"],"shear":["sheared","shorn"],"stave":["stove","stove"],"hew":["hewed","hewn"],"mow":["mowed","mown"],"prove":["proved","proven"]},"_EN_DOBRA":{"__set__":["admit","begin","commit","compel","control","excel","expel","forget","occur","patrol","permit","prefer","propel","rebel","refer","regret","repel","submit","transfer","upset"]},"_EN_PREP":{"__set__":["about","against","among","at","by","for","from","in","into","of","on","over","through","to","under","upon","with"]},"_DE_FORTES":{"backen":["buk","gebacken"],"befehlen":["befahl","befohlen"],"beginnen":["begann","begonnen"],"beißen":["biss","gebissen"],"bergen":["barg","geborgen"],"bersten":["barst","geborsten"],"betrügen":["betrog","betrogen"],"bewegen":["bewog","bewogen"],"biegen":["bog","gebogen"],"bieten":["bot","geboten"],"binden":["band","gebunden"],"bitten":["bat","gebeten"],"blasen":["blies","geblasen"],"bleiben":["blieb","geblieben"],"braten":["briet","gebraten"],"brechen":["brach","gebrochen"],"brennen":["brannte","gebrannt"],"bringen":["brachte","gebracht"],"denken":["dachte","gedacht"],"dringen":["drang","gedrungen"],"empfehlen":["empfahl","empfohlen"],"essen":["aß","gegessen"],"fahren":["fuhr","gefahren"],"fallen":["fiel","gefallen"],"fangen":["fing","gefangen"],"fechten":["focht","gefochten"],"finden":["fand","gefunden"],"flechten":["flocht","geflochten"],"fliegen":["flog","geflogen"],"fliehen":["floh","geflohen"],"fließen":["floss","geflossen"],"fressen":["fraß","gefressen"],"frieren":["fror","gefroren"],"gebären":["gebar","geboren"],"geben":["gab","gegeben"],"gedeihen":["gedieh","gediehen"],"gehen":["ging","gegangen"],"gelingen":["gelang","gelungen"],"gelten":["galt","gegolten"],"genießen":["genoss","genossen"],"geschehen":["geschah","geschehen"],"gewinnen":["gewann","gewonnen"],"gießen":["goss","gegossen"],"gleichen":["glich","geglichen"],"gleiten":["glitt","geglitten"],"graben":["grub","gegraben"],"greifen":["griff","gegriffen"],"haben":["hatte","gehabt"],"halten":["hielt","gehalten"],"hängen":["hing","gehangen"],"hauen":["hieb","gehauen"],"heben":["hob","gehoben"],"heißen":["hieß","geheißen"],"helfen":["half","geholfen"],"kennen":["kannte","gekannt"],"klingen":["klang","geklungen"],"kommen":["kam","gekommen"],"kriechen":["kroch","gekrochen"],"laden":["lud","geladen"],"lassen":["ließ","gelassen"],"laufen":["lief","gelaufen"],"leiden":["litt","gelitten"],"leihen":["lieh","geliehen"],"lesen":["las","gelesen"],"liegen":["lag","gelegen"],"lügen":["log","gelogen"],"meiden":["mied","gemieden"],"messen":["maß","gemessen"],"nehmen":["nahm","genommen"],"nennen":["nannte","genannt"],"pfeifen":["pfiff","gepfiffen"],"preisen":["pries","gepriesen"],"raten":["riet","geraten"],"reiben":["rieb","gerieben"],"reißen":["riss","gerissen"],"reiten":["ritt","geritten"],"rennen":["rannte","gerannt"],"riechen":["roch","gerochen"],"ringen":["rang","gerungen"],"rinnen":["rann","geronnen"],"rufen":["rief","gerufen"],"saufen":["soff","gesoffen"],"schaffen":["schuf","geschaffen"],"scheiden":["schied","geschieden"],"scheinen":["schien","geschienen"],"schelten":["schalt","gescholten"],"schieben":["schob","geschoben"],"schießen":["schoss","geschossen"],"schlafen":["schlief","geschlafen"],"schlagen":["schlug","geschlagen"],"schleichen":["schlich","geschlichen"],"schließen":["schloss","geschlossen"],"schlingen":["schlang","geschlungen"],"schmelzen":["schmolz","geschmolzen"],"schneiden":["schnitt","geschnitten"],"schreiben":["schrieb","geschrieben"],"schreien":["schrie","geschrien"],"schreiten":["schritt","geschritten"],"schweigen":["schwieg","geschwiegen"],"schwimmen":["schwamm","geschwommen"],"schwinden":["schwand","geschwunden"],"schwören":["schwor","geschworen"],"sehen":["sah","gesehen"],"sein":["war","gewesen"],"senden":["sandte","gesandt"],"singen":["sang","gesungen"],"sinken":["sank","gesunken"],"sitzen":["saß","gesessen"],"spinnen":["spann","gesponnen"],"sprechen":["sprach","gesprochen"],"springen":["sprang","gesprungen"],"stechen":["stach","gestochen"],"stehen":["stand","gestanden"],"stehlen":["stahl","gestohlen"],"steigen":["stieg","gestiegen"],"sterben":["starb","gestorben"],"stinken":["stank","gestunken"],"stoßen":["stieß","gestoßen"],"streichen":["strich","gestrichen"],"streiten":["stritt","gestritten"],"tragen":["trug","getragen"],"treffen":["traf","getroffen"],"treiben":["trieb","getrieben"],"treten":["trat","getreten"],"trinken":["trank","getrunken"],"tun":["tat","getan"],"verderben":["verdarb","verdorben"],"vergessen":["vergaß","vergessen"],"verlieren":["verlor","verloren"],"wachsen":["wuchs","gewachsen"],"waschen":["wusch","gewaschen"],"weichen":["wich","gewichen"],"weisen":["wies","gewiesen"],"wenden":["wandte","gewandt"],"werben":["warb","geworben"],"werden":["wurde","geworden"],"werfen":["warf","geworfen"],"wiegen":["wog","gewogen"],"winden":["wand","gewunden"],"wissen":["wusste","gewusst"],"ziehen":["zog","gezogen"],"zwingen":["zwang","gezwungen"],"dürfen":["durfte","gedurft"],"können":["konnte","gekonnt"],"mögen":["mochte","gemocht"],"müssen":["musste","gemusst"],"sollen":["sollte","gesollt"],"wollen":["wollte","gewollt"],"erschrecken":["erschrak","erschrocken"],"hinken":["hinkte","gehinkt"],"stecken":["steckte","gesteckt"]},"_DE_PRES3":{"geben":"gibt","nehmen":"nimmt","sehen":"sieht","lesen":"liest","sprechen":"spricht","helfen":"hilft","essen":"isst","treffen":"trifft","werfen":"wirft","sterben":"stirbt","vergessen":"vergisst","fahren":"fährt","tragen":"trägt","schlagen":"schlägt","fallen":"fällt","halten":"hält","laufen":"läuft","schlafen":"schläft","lassen":"lässt","waschen":"wäscht","wachsen":"wächst","stehlen":"stiehlt","empfehlen":"empfiehlt","befehlen":"befiehlt","brechen":"bricht","treten":"tritt","werden":"wird","wissen":"weiß","sein":"ist","haben":"hat","fangen":"fängt","raten":"rät","braten":"brät","graben":"gräbt","laden":"lädt","stoßen":"stößt","messen":"misst","fressen":"frisst","stechen":"sticht","verderben":"verdirbt","werben":"wirbt","schelten":"schilt","gelten":"gilt","bergen":"birgt","gebären":"gebiert","geschehen":"geschieht","können":"kann","dürfen":"darf","mögen":"mag","müssen":"muss","sollen":"soll","wollen":"will","tun":"tut","blasen":"bläst","backen":"bäckt","saufen":"säuft","schaffen":"schafft"},"_DE_SEIN_PRES":["bin","bist","ist","sind","seid","sind"],"_DE_SEP":["entgegen","herunter","hinunter","zusammen","hinüber","vorüber","herauf","heraus","herbei","herein","hervor","hinauf","hinaus","hinein","hinweg","nieder","voraus","vorbei","weiter","zurück","empor","herab","heran","herum","hinab","voran","davon","umher","fort","heim","nach","dazu","auf","aus","bei","dar","ein","her","hin","los","mit","vor","weg","ab","an","zu"],"_DE_INSEP":["be","emp","ent","er","ge","miss","ver","zer","über","unter","wider","hinter"],"_DE_SEIN_AUX":{"__set__":["aufstehen","begegnen","bleiben","eilen","einschlafen","entkommen","erscheinen","fahren","fallen","fliegen","fliehen","folgen","gehen","geschehen","kommen","kriechen","landen","laufen","reisen","reiten","rennen","schwimmen","sein","sinken","springen","steigen","sterben","verschwinden","wachsen","wandern","weichen","werden"]},"_RU_VOG":"аеёиоуыэюя","_RU_SIB":"гкхжшчщ","_RU_PRES":{"быть":"есть есть есть есть есть есть","идти":"иду идёшь идёт идём идёте идут","ехать":"еду едешь едет едем едете едут","есть":"ем ешь ест едим едите едят","дать":"дам дашь даст дадим дадите дадут","хотеть":"хочу хочешь хочет хотим хотите хотят","мочь":"могу можешь может можем можете могут","бежать":"бегу бежишь бежит бежим бежите бегут","жить":"живу живёшь живёт живём живёте живут","брать":"беру берёшь берёт берём берёте берут","звать":"зову зовёшь зовёт зовём зовёте зовут","ждать":"жду ждёшь ждёт ждём ждёте ждут","рвать":"рву рвёшь рвёт рвём рвёте рвут","писать":"пишу пишешь пишет пишем пишете пишут","казать":"кажу кажешь кажет кажем кажете кажут","резать":"режу режешь режет режем режете режут","искать":"ищу ищешь ищет ищем ищете ищут","плакать":"плачу плачешь плачет плачем плачете плачут","вязать":"вяжу вяжешь вяжет вяжем вяжете вяжут","слать":"шлю шлёшь шлёт шлём шлёте шлют","петь":"пою поёшь поёт поём поёте поют","мыть":"мою моешь моет моем моете моют","крыть":"крою кроешь кроет кроем кроете кроют","взять":"возьму возьмёшь возьмёт возьмём возьмёте возьмут","нять":"ниму нимешь нимет нимем нимете нимут","начать":"начну начнёшь начнёт начнём начнёте начнут","мереть":"мру мрёшь мрёт мрём мрёте мрут","стать":"стану станешь станет станем станете станут","сесть":"сяду сядешь сядет сядем сядете сядут","лечь":"лягу ляжешь ляжет ляжем ляжете лягут","класть":"кладу кладёшь кладёт кладём кладёте кладут","красть":"краду крадёшь крадёт крадём крадёте крадут","вести":"веду ведёшь ведёт ведём ведёте ведут","нести":"несу несёшь несёт несём несёте несут","везти":"везу везёшь везёт везём везёте везут","расти":"расту растёшь растёт растём растёте растут","спасти":"спасу спасёшь спасёт спасём спасёте спасут","печь":"пеку печёшь печёт печём печёте пекут","беречь":"берегу бережёшь бережёт бережём бережёте берегут","течь":"теку течёшь течёт течём течёте текут","влечь":"влеку влечёшь влечёт влечём влечёте влекут","жечь":"жгу жжёшь жжёт жжём жжёте жгут","спать":"сплю спишь спит спим спите спят","стоять":"стою стоишь стоит стоим стоите стоят","бояться":"боюсь боишься боится боимся боитесь боятся","гнать":"гоню гонишь гонит гоним гоните гонят","деть":"дену денешь денет денем денете денут","петь ":"","пить":"пью пьёшь пьёт пьём пьёте пьют","бить":"бью бьёшь бьёт бьём бьёте бьют","лить":"лью льёшь льёт льём льёте льют","шить":"шью шьёшь шьёт шьём шьёте шьют","гнить":"гнию гниёшь гниёт гниём гниёте гниют","плыть":"плыву плывёшь плывёт плывём плывёте плывут","давать":"даю даёшь даёт даём даёте дают","ставать":"стаю стаёшь стаёт стаём стаёте стают","знавать":"знаю знаёшь знаёт знаём знаёте знают","сосать":"сосу сосёшь сосёт сосём сосёте сосут","лгать":"лгу лжёшь лжёт лжём лжёте лгут"},"_RU_CONJ2":{"__set__":["блестеть","болеть","вертеть","веть","видеть","визжать","висеть","ворчать","глядеть","гореть","держать","дрожать","дышать","жужжать","зависеть","звенеть","звучать","кипеть","кричать","лежать","лететь","молчать","мчаться","мычать","ненавидеть","обидеть","пищать","пыхтеть","рычать","свистеть","сидеть","скрипеть","слышать","смотреть","сопеть","стучать","терпеть","торчать","трещать","храпеть","хрипеть","шуметь"]},"_RU_PASSADO":{"идти":["шёл","шла","шло","шли"],"мочь":["мог","могла","могло","могли"],"нести":["нёс","несла","несло","несли"],"вести":["вёл","вела","вело","вели"],"везти":["вёз","везла","везло","везли"],"расти":["рос","росла","росло","росли"],"печь":["пёк","пекла","пекло","пекли"],"беречь":["берёг","берегла","берегло","берегли"],"течь":["тёк","текла","текло","текли"],"лечь":["лёг","легла","легло","легли"],"жечь":["жёг","жгла","жгло","жгли"],"влечь":["влёк","влекла","влекло","влекли"],"сесть":["сел","села","село","сели"],"есть":["ел","ела","ело","ели"],"мереть":["мер","мерла","мерло","мерли"],"спасти":["спас","спасла","спасло","спасли"],"грести":["грёб","гребла","гребло","гребли"],"цвести":["цвёл","цвела","цвело","цвели"],"мести":["мёл","мела","мело","мели"],"плести":["плёл","плела","плело","плели"],"класть":["клал","клала","клало","клали"],"красть":["крал","крала","крало","крали"]},"_RU_PREF":["пере","разо","подо","пред","при","про","ото","обо","раз","рас","под","над","воз","вос","по","вы","за","на","со","от","об","до","из","ис","во","вз","вс","у","с","о","в"],"_RU_IMPERF_BASE":["ходить","носить","водить","возить","летать","бегать","плывать","лезать","езжать","ползать","вать","ывать","ивать","давать","бывать","ставать","знавать","ходиться"],"_RU_PERF_SIMPLES":{"__set__":["бросить","взять","дать","деть","кончить","купить","лечь","пасть","простить","пустить","решить","сесть","сказать","стать","явиться"]},"_EL_VOGAIS":"αεηιουωάέήίόύώϊϋΐΰ","_EL_ACENTO":{"__dict__":[[940,945],[941,949],[942,951],[943,953],[972,959],[973,965],[974,969],[912,970],[944,971]]},"_EL_COM_ACENTO":{"α":"ά","ε":"έ","η":"ή","ι":"ί","ο":"ό","υ":"ύ","ω":"ώ","ϊ":"ΐ","ϋ":"ΰ"},"_EL_TIPO_B":{"__set__":["αγνοώ","αδικώ","αμελώ","απορώ","αποχωρώ","αρνούμαι","αφαιρώ","βοηθώ","διαιρώ","εξηγώ","επαινώ","ευχαριστώ","ζητώ","ζω","θαρρώ","θεωρώ","θρηνώ","καλώ","κινώ","λυπώ","μπορώ","νικώ","οδηγώ","ομολογώ","οφείλω","παρακαλώ","παρατηρώ","ποθώ","προσπαθώ","προχωρώ","στερώ","συγχωρώ","συζητώ","συμπαθώ","τηρώ","υπακούω","χωρώ","ωφελώ"]},"_EL_IMPF":{"λέω":"έλεγ","τρώω":"έτρωγ","ακούω":"άκουγ","πάω":"πήγαιν","κλαίω":"έκλαιγ","φταίω":"έφταιγ","καίω":"έκαιγ","είμαι":null,"έχω":"είχ"},"_JA_LINHAS":{"う":"わいうえお","く":"かきくけこ","ぐ":"がぎぐげご","す":"さしすせそ","つ":"たちつてと","ぬ":"なにぬねの","ぶ":"ばびぶべぼ","む":"まみむめも","る":"らりるれろ"},"_JA_ICHIDAN_KANJI":{"__set__":["似る","出る","寝る","射る","居る","干る","得る","来る","煮る","着る","経る","見る"]},"_JA_I_E":{"__set__":["い","え","き","ぎ","け","げ","し","じ","せ","ぜ","ち","ぢ","て","で","に","ね","ひ","び","ぴ","へ","べ","ぺ","み","め","り","れ"]},"_JA_GODAN_EXC":{"__set__":["入る","切る","参る","喋る","嘲る","帰る","捻る","握る","散る","減る","湿る","滑る","焦る","照る","知る","練る","罵る","茂る","要る","走る","蹴る","遮る","限る","陥る"]},"_KO_BASE":44032,"_KO_D":{"__set__":["걷","긷","깨닫","듣","묻","붇","싣"]},"_KO_B_WA":{"__set__":["곱","돕"]},"_KO_B":{"__set__":["가깝","가볍","고맙","괴롭","굽","귀엽","놀랍","눕","더럽","덥","두렵","맵","무겁","무섭","밉","반갑","부드럽","사랑스럽","새롭","쉽","아름답","어렵","외롭","줍","즐겁","춥"]},"_KO_S":{"__set__":["긋","낫","붓","잇","젓","짓"]},"_AR_KAN":["كنت","كنت","كان","كنا","كنتم","كانوا"],"_AR_PASSADOS":{"يحبّ":"أحبّ","يحب":"أحب","يعطي":"أعطى","يرسل":"أرسل","يجيب":"أجاب","يريد":"أراد","يقيم":"أقام","يرى":"رأى","يؤمن":"آمن","يضع":"وضع","يجد":"وجد","يصل":"وصل","يقف":"وقف","يلد":"ولد","يعد":"وعد","يرث":"ورث","يستطيع":"استطاع","يكون":"كان","يجيء":"جاء","يشاء":"شاء","يموت":"مات","ينام":"نام","يخاف":"خاف","يبيع":"باع","يصير":"صار","يأتي":"أتى","يخرج":"خرج","يعلم":"علم","يظهر":"ظهر","يطلب":"طلب","يرجع":"رجع","يسمع":"سمع","يحفظ":"حفظ","يؤمن ":"آمن","يخلّص":"خلّص","يخلص":"خلّص","يطارد":"طارد","يحلّ":"حلّ","يجعل":"جعل","يصنع":"صنع","يبقى":"بقي","ينسى":"نسي","يلقي":"ألقى","يدعو":"دعا","يرمي":"رمى","يبني":"بنى","يمشي":"مشى","يعطى":"أعطى"},"_AR_TASHKIL":{"__re__":"[ً-ْ]"},"ARTIGO_GREGO_MODERNO":{"ὁ":"ο","τοῦ":"του","τῷ":"στον","τόν":"τον","τό":"το","ἡ":"η","τῆς":"της","τῇ":"στην","τήν":"την","οἱ":"οι","τῶν":"των","τοῖς":"στους","τούς":"τους","τά":"τα","αἱ":"οι","ταῖς":"στις","τάς":"τις"},"_CASO_ARTIGO":{"ὁ":"nominative","ἡ":"nominative","οἱ":"nominative","αἱ":"nominative","τοῦ":"genitive","τῆς":"genitive","τῶν":"genitive","τῷ":"dative","τῇ":"dative","τοῖς":"dative","ταῖς":"dative","τόν":"accusative","τήν":"accusative","τούς":"accusative","τάς":"accusative"},"ELISAO_MARCAS":"᾽’'ʼ̓","ELISOES":{"δι":"διά","ἀπ":"ἀπό","ἀφ":"ἀπό","ἐπ":"ἐπί","ἐφ":"ἐπί","κατ":"κατά","καθ":"κατά","μετ":"μετά","μεθ":"μετά","παρ":"παρά","ὑπ":"ὑπό","ὑφ":"ὑπό","ἀντ":"ἀντί","ἀνθ":"ἀντί","ἀμφ":"ἀμφί","ἀλλ":"ἀλλά","δ":"δέ","τ":"τε","οὐδ":"οὐδέ","μηδ":"μηδέ","ἀν":"ἀνά","γ":"γε","ἐστ":"ἐστί","οὔτ":"οὔτε","μήτ":"μήτε","ἵν":"ἵνα","ταῦτ":"ταῦτα","τοῦτ":"τοῦτο"},"CLASSES_GRAM":["artigo","substantivo","adjetivo","pronome","verbo","adverbio","preposicao","conjuncao","particula","interjeicao","outra"],"ROTULO_CLASSE_GRAM":{"artigo":"Artigo","substantivo":"Substantivo","adjetivo":"Adjetivo","pronome":"Pronome","verbo":"Verbo","adverbio":"Advérbio","preposicao":"Preposição / prefixo","conjuncao":"Conjunção","particula":"Partícula","interjeicao":"Interjeição","outra":"Sem verbete","aumento":"Aumento"},"CORES_GRAM":{"claro":{"artigo":"#7a5230","substantivo":"#1f5fbf","adjetivo":"#0b7f7f","pronome":"#7b3fb8","verbo":"#c0392b","adverbio":"#8d7b00","preposicao":"#2e7d32","conjuncao":"#9b2d6f","particula":"#5d6d7e","interjeicao":"#d81b60","outra":"#8a8a8a","aumento":"#e67e22","selos":{"nominative":["#cfe0ff","#13325e"],"genitive":["#ffe0b8","#5c3300"],"dative":["#cdeccf","#123d17"],"accusative":["#ffd3d3","#5e1212"],"vocative":["#ecd9f7","#3d1752"],"neutro":["#e4e4e4","#2b2b2b"]}},"escuro":{"artigo":"#d9a877","substantivo":"#7fb2ff","adjetivo":"#5fd3d3","pronome":"#c39bf0","verbo":"#ff7b6b","adverbio":"#e0cd5a","preposicao":"#7ed98a","conjuncao":"#e88cc0","particula":"#9aa9b8","interjeicao":"#ff79b0","outra":"#9a9a9a","aumento":"#ffb15c","selos":{"nominative":["#294a80","#e3edff"],"genitive":["#6b4a1f","#ffe9cc"],"dative":["#2e5a35","#dcf5df"],"accusative":["#6e2c2c","#ffe0e0"],"vocative":["#553366","#f3e4fb"],"neutro":["#4a4a4a","#eeeeee"]}}},"_CLASSE_DO_DIC":[["artigo","artigo"],["substantivo","substantivo"],["nome próprio","substantivo"],["adjetivo","adjetivo"],["numeral","adjetivo"],["pronome","pronome"],["verbo","verbo"],["advérbio","adverbio"],["preposição","preposicao"],["conjunção","conjuncao"],["partícula","particula"],["interjeição","interjeicao"]],"ABREV_CASO":{"nominative":"nom.","genitive":"gen.","dative":"dat.","accusative":"ac.","vocative":"voc."},"ABREV_PESSOA":{"1s":"1ª sg.","2s":"2ª sg.","3s":"3ª sg.","1p":"1ª pl.","2p":"2ª pl.","3p":"3ª pl.","inf":"inf.","part":"part.","indecl":"indecl."},"CAMPOS_LEITURA":["tempo","modo","voz","caso","genero","pessoa","numero"],"_TOKENS_CAMPO":{"tempo":["present","imperfect","future","aorist","perfect","pluperfect","future-perfect"],"modo":["indicative","subjunctive","optative","imperative","infinitive","participle"],"voz":["active","middle","passive","mediopassive"],"caso":["nominative","genitive","dative","accusative","vocative"],"genero":["masculine","feminine","neuter"],"pessoa":["first-person","second-person","third-person"],"numero":["singular","plural","dual"]},"_TEMPO_EN":{"pres":"present","impf":"imperfect","aor":"aorist","perf":"perfect","mqp":"pluperfect","fut":"future"},"DIALETOS_FLEXAO":["Epic","Homeric","Ionic","Doric","Aeolic","Koine","poetic"],"PREP_CASOS":{"ἐν":["dative"],"εἰς":["accusative"],"ἐς":["accusative"],"ἐκ":["genitive"],"ἐξ":["genitive"],"ἀπό":["genitive"],"πρό":["genitive"],"ἀντί":["genitive"],"σύν":["dative"],"ξύν":["dative"],"ἀνά":["accusative","dative"],"διά":["genitive","accusative"],"κατά":["genitive","accusative"],"μετά":["genitive","accusative"],"ὑπέρ":["genitive","accusative"],"περί":["genitive","dative","accusative"],"ὑπό":["genitive","dative","accusative"],"παρά":["genitive","dative","accusative"],"πρός":["genitive","dative","accusative"],"ἐπί":["genitive","dative","accusative"],"ἀμφί":["genitive","dative","accusative"],"ἄνευ":["genitive"],"μέχρι":["genitive"],"ἄχρι":["genitive"]},"ARTIGO_LEITURAS":{"ὁ":[["nominative","masculine","singular"]],"ἡ":[["nominative","feminine","singular"]],"τό":[["nominative","neuter","singular"],["accusative","neuter","singular"]],"τοῦ":[["genitive","masculine","singular"],["genitive","neuter","singular"]],"τῆς":[["genitive","feminine","singular"]],"τῷ":[["dative","masculine","singular"],["dative","neuter","singular"]],"τῇ":[["dative","feminine","singular"]],"τόν":[["accusative","masculine","singular"]],"τήν":[["accusative","feminine","singular"]],"οἱ":[["nominative","masculine","plural"]],"αἱ":[["nominative","feminine","plural"]],"τά":[["nominative","neuter","plural"],["accusative","neuter","plural"]],"τῶν":[["genitive","masculine","plural"],["genitive","feminine","plural"],["genitive","neuter","plural"]],"τοῖς":[["dative","masculine","plural"],["dative","neuter","plural"]],"ταῖς":[["dative","feminine","plural"]],"τούς":[["accusative","masculine","plural"]],"τάς":[["accusative","feminine","plural"]]},"RELATIVO_LEITURAS":{"ὅς":[["nominative","masculine","singular"]],"ἥ":[["nominative","feminine","singular"]],"ὅ":[["nominative","neuter","singular"],["accusative","neuter","singular"]],"οὗ":[["genitive","masculine","singular"],["genitive","neuter","singular"]],"ἧς":[["genitive","feminine","singular"]],"ᾧ":[["dative","masculine","singular"],["dative","neuter","singular"]],"ᾗ":[["dative","feminine","singular"]],"ὅν":[["accusative","masculine","singular"]],"ἥν":[["accusative","feminine","singular"]],"οἵ":[["nominative","masculine","plural"]],"αἵ":[["nominative","feminine","plural"]],"ἅ":[["nominative","neuter","plural"],["accusative","neuter","plural"]],"ὧν":[["genitive","masculine","plural"],["genitive","feminine","plural"],["genitive","neuter","plural"]],"οἷς":[["dative","masculine","plural"],["dative","neuter","plural"]],"αἷς":[["dative","feminine","plural"]],"οὕς":[["accusative","masculine","plural"]],"ἅς":[["accusative","feminine","plural"]]},"PRONOMES_FIXOS":{"αὐτός":{"αὐτός":[["nominative","masculine","singular"]],"αὐτοῦ":[["genitive","masculine","singular"],["genitive","neuter","singular"]],"αὐτῷ":[["dative","masculine","singular"],["dative","neuter","singular"]],"αὐτόν":[["accusative","masculine","singular"]],"αὐτή":[["nominative","feminine","singular"]],"αὐτῆς":[["genitive","feminine","singular"]],"αὐτῇ":[["dative","feminine","singular"]],"αὐτήν":[["accusative","feminine","singular"]],"αὐτό":[["nominative","neuter","singular"],["accusative","neuter","singular"]],"αὐτοί":[["nominative","masculine","plural"]],"αὐτῶν":[["genitive","masculine","plural"],["genitive","feminine","plural"],["genitive","neuter","plural"]],"αὐτοῖς":[["dative","masculine","plural"],["dative","neuter","plural"]],"αὐτούς":[["accusative","masculine","plural"]],"αὐταί":[["nominative","feminine","plural"]],"αὐταῖς":[["dative","feminine","plural"]],"αὐτάς":[["accusative","feminine","plural"]],"αὐτά":[["nominative","neuter","plural"],["accusative","neuter","plural"]]},"οὗτος":{"οὗτος":[["nominative","masculine","singular"]],"τούτου":[["genitive","masculine","singular"],["genitive","neuter","singular"]],"τούτῳ":[["dative","masculine","singular"],["dative","neuter","singular"]],"τοῦτον":[["accusative","masculine","singular"]],"αὕτη":[["nominative","feminine","singular"]],"ταύτης":[["genitive","feminine","singular"]],"ταύτῃ":[["dative","feminine","singular"]],"ταύτην":[["accusative","feminine","singular"]],"τοῦτο":[["nominative","neuter","singular"],["accusative","neuter","singular"]],"οὗτοι":[["nominative","masculine","plural"]],"τούτων":[["genitive","masculine","plural"],["genitive","feminine","plural"],["genitive","neuter","plural"]],"τούτοις":[["dative","masculine","plural"],["dative","neuter","plural"]],"τούτους":[["accusative","masculine","plural"]],"αὗται":[["nominative","feminine","plural"]],"ταύταις":[["dative","feminine","plural"]],"ταύτας":[["accusative","feminine","plural"]],"ταῦτα":[["nominative","neuter","plural"],["accusative","neuter","plural"]]},"ἐκεῖνος":{"ἐκεῖνος":[["nominative","masculine","singular"]],"ἐκείνου":[["genitive","masculine","singular"],["genitive","neuter","singular"]],"ἐκείνῳ":[["dative","masculine","singular"],["dative","neuter","singular"]],"ἐκεῖνον":[["accusative","masculine","singular"]],"ἐκείνη":[["nominative","feminine","singular"]],"ἐκείνης":[["genitive","feminine","singular"]],"ἐκείνῃ":[["dative","feminine","singular"]],"ἐκείνην":[["accusative","feminine","singular"]],"ἐκεῖνο":[["nominative","neuter","singular"],["accusative","neuter","singular"]],"ἐκεῖνοι":[["nominative","masculine","plural"]],"ἐκείνων":[["genitive","masculine","plural"],["genitive","feminine","plural"],["genitive","neuter","plural"]],"ἐκείνοις":[["dative","masculine","plural"],["dative","neuter","plural"]],"ἐκείνους":[["accusative","masculine","plural"]],"ἐκεῖναι":[["nominative","feminine","plural"]],"ἐκείναις":[["dative","feminine","plural"]],"ἐκείνας":[["accusative","feminine","plural"]],"ἐκεῖνα":[["nominative","neuter","plural"],["accusative","neuter","plural"]]},"ὅδε":{"ὅδε":[["nominative","masculine","singular"]],"τοῦδε":[["genitive","masculine","singular"],["genitive","neuter","singular"]],"τῷδε":[["dative","masculine","singular"],["dative","neuter","singular"]],"τόνδε":[["accusative","masculine","singular"]],"ἥδε":[["nominative","feminine","singular"]],"τῆσδε":[["genitive","feminine","singular"]],"τῇδε":[["dative","feminine","singular"]],"τήνδε":[["accusative","feminine","singular"]],"τόδε":[["nominative","neuter","singular"],["accusative","neuter","singular"]],"οἵδε":[["nominative","masculine","plural"]],"τῶνδε":[["genitive","masculine","plural"],["genitive","feminine","plural"],["genitive","neuter","plural"]],"τοῖσδε":[["dative","masculine","plural"],["dative","neuter","plural"]],"τούσδε":[["accusative","masculine","plural"]],"αἵδε":[["nominative","feminine","plural"]],"ταῖσδε":[["dative","feminine","plural"]],"τάσδε":[["accusative","feminine","plural"]],"τάδε":[["nominative","neuter","plural"],["accusative","neuter","plural"]]},"ὅς":{"ὅς":[["nominative","masculine","singular"]],"ἥ":[["nominative","feminine","singular"]],"ὅ":[["nominative","neuter","singular"],["accusative","neuter","singular"]],"οὗ":[["genitive","masculine","singular"],["genitive","neuter","singular"]],"ἧς":[["genitive","feminine","singular"]],"ᾧ":[["dative","masculine","singular"],["dative","neuter","singular"]],"ᾗ":[["dative","feminine","singular"]],"ὅν":[["accusative","masculine","singular"]],"ἥν":[["accusative","feminine","singular"]],"οἵ":[["nominative","masculine","plural"]],"αἵ":[["nominative","feminine","plural"]],"ἅ":[["nominative","neuter","plural"],["accusative","neuter","plural"]],"ὧν":[["genitive","masculine","plural"],["genitive","feminine","plural"],["genitive","neuter","plural"]],"οἷς":[["dative","masculine","plural"],["dative","neuter","plural"]],"αἷς":[["dative","feminine","plural"]],"οὕς":[["accusative","masculine","plural"]],"ἅς":[["accusative","feminine","plural"]]}},"REFLEXIVOS_GEN":["ἐμαυτοῦ","σεαυτοῦ","σαυτοῦ","ἑαυτοῦ","αὑτοῦ"],"_GENERO_ARTIGO":{"ὁ":"masculine","ἡ":"feminine","τό":"neuter","οἱ":"masculine","αἱ":"feminine","τά":"neuter"},"POSPOSITIVAS_GR":["δέ","γάρ","μέν","οὖν","τε","γε","ἄρα","δή","τοι"],"PREVERBIOS_GR":[["ἀμφί","αμφι",["αμφ"],[]],["ἀντί","αντι",["αντ","ανθ"],[]],["ἀπό","απο",["απ","αφ"],[]],["διά","δια",["δι"],[]],["εἰς","εισ",[],[]],["ἐκ","εκ",[],["εξ"]],["ἐν","εν",[],["εμ"]],["ἐπί","επι",["επ","εφ"],[]],["κατά","κατα",["κατ","καθ"],[]],["μετά","μετα",["μετ","μεθ"],[]],["παρά","παρα",["παρ"],[]],["περί","περι",[],[]],["πρό","προ",[],[]],["πρός","προσ",[],[]],["σύν","συν",[],["συμ","συγ","συλ","συσ","συ"]],["ὑπέρ","υπερ",[],[]],["ὑπό","υπο",["υπ","υφ"],[]],["ἀνά","ανα",["αν"],[]]],"NAO_COMPOSTOS":{"__set__":["παρθενεύω","προσκυνέω","ἀναγκάζω","ἀπορέω","ἐπίσταμαι","ἐσθίω"]},"_FIM_PARTICIPIO":[["ουσαισ",["dative","feminine","plural"]],["εισαισ",["dative","feminine","plural"]],["μενοισ",["dative","masculine","plural"],["dative","neuter","plural"]],["μενουσ",["accusative","masculine","plural"]],["μεναισ",["dative","feminine","plural"]],["ουσων",["genitive","feminine","plural"]],["ουσασ",["accusative","feminine","plural"]],["ουσαι",["nominative","feminine","plural"]],["ουσαν",["accusative","feminine","singular"]],["ουσησ",["genitive","feminine","singular"]],["ουσηι",["dative","feminine","singular"]],["ασαισ",["dative","feminine","plural"]],["εισων",["genitive","feminine","plural"]],["εισασ",["accusative","feminine","plural"]],["εισαι",["nominative","feminine","plural"]],["εισαν",["accusative","feminine","singular"]],["εισησ",["genitive","feminine","singular"]],["εισηι",["dative","feminine","singular"]],["ουσιν",["dative","masculine","plural"],["dative","neuter","plural"]],["εισιν",["dative","masculine","plural"],["dative","neuter","plural"]],["μενοσ",["nominative","masculine","singular"]],["μενου",["genitive","masculine","singular"],["genitive","neuter","singular"]],["μενωι",["dative","masculine","singular"],["dative","neuter","singular"]],["μενον",["accusative","masculine","singular"],["nominative","neuter","singular"],["accusative","neuter","singular"]],["μενοι",["nominative","masculine","plural"]],["μενων",["genitive","masculine","plural"],["genitive","feminine","plural"],["genitive","neuter","plural"]],["μενησ",["genitive","feminine","singular"]],["μενηι",["dative","feminine","singular"]],["μενην",["accusative","feminine","singular"]],["μεναι",["nominative","feminine","plural"]],["μενασ",["accusative","feminine","plural"]],["ουσα",["nominative","feminine","singular"]],["ασων",["genitive","feminine","plural"]],["ασασ",["accusative","feminine","plural"]],["ασαι",["nominative","feminine","plural"]],["ασαν",["accusative","feminine","singular"]],["ασησ",["genitive","feminine","singular"]],["ασηι",["dative","feminine","singular"]],["εισα",["nominative","feminine","singular"]],["ντοσ",["genitive","masculine","singular"],["genitive","neuter","singular"]],["ντεσ",["nominative","masculine","plural"]],["ντων",["genitive","masculine","plural"],["genitive","neuter","plural"]],["ντασ",["accusative","masculine","plural"]],["οτοσ",["genitive","masculine","singular"],["genitive","neuter","singular"]],["οτεσ",["nominative","masculine","plural"]],["οτων",["genitive","masculine","plural"],["genitive","neuter","plural"]],["οτασ",["accusative","masculine","plural"]],["ουσι",["dative","masculine","plural"],["dative","neuter","plural"]],["ασιν",["dative","masculine","plural"],["dative","neuter","plural"]],["εισι",["dative","masculine","plural"],["dative","neuter","plural"]],["μενε",["vocative","masculine","singular"]],["μενη",["nominative","feminine","singular"]],["μενα",["nominative","neuter","plural"],["accusative","neuter","plural"]],["ασα",["nominative","feminine","singular"]],["ντι",["dative","masculine","singular"],["dative","neuter","singular"]],["ντα",["accusative","masculine","singular"],["nominative","neuter","plural"],["accusative","neuter","plural"]],["οτι",["dative","masculine","singular"],["dative","neuter","singular"]],["οτα",["accusative","masculine","singular"],["nominative","neuter","plural"],["accusative","neuter","plural"]],["ασι",["dative","masculine","plural"],["dative","neuter","plural"]],["εισ",["nominative","masculine","singular"]],["ουσ",["nominative","masculine","singular"]],["ων",["nominative","masculine","singular"]],["ωσ",["nominative","masculine","singular"]],["ασ",["nominative","masculine","singular"]],["υσ",["nominative","masculine","singular"]],["ον",["nominative","neuter","singular"],["accusative","neuter","singular"]],["αν",["nominative","neuter","singular"],["accusative","neuter","singular"]],["εν",["nominative","neuter","singular"],["accusative","neuter","singular"]],["οσ",["nominative","neuter","singular"],["accusative","neuter","singular"]]],"_FIM_LEMA":[["ευσιν","ευσ",[["dative","masculine","plural"]]],["εσιν","ησ",[["dative","masculine","plural"],["dative","neuter","plural"]]],["ευσι","ευσ",[["dative","masculine","plural"]]],["οισ","οσ",[["dative","masculine","plural"],["dative","neuter","plural"]]],["ουσ","οσ",[["accusative","masculine","plural"]]],["αισ","οσ",[["dative","feminine","plural"]]],["ουσ","ησ",[["genitive","masculine","singular"],["genitive","neuter","singular"]]],["εισ","ησ",[["nominative","masculine","plural"],["accusative","masculine","plural"]]],["εσι","ησ",[["dative","masculine","plural"],["dative","neuter","plural"]]],["εωσ","ευσ",[["genitive","masculine","singular"]]],["εισ","ευσ",[["nominative","masculine","plural"],["accusative","masculine","plural"]]],["εων","ευσ",[["genitive","masculine","plural"]]],["εασ","ευσ",[["accusative","masculine","plural"]]],["ου","οσ",[["genitive","masculine","singular"],["genitive","neuter","singular"]]],["ωι","οσ",[["dative","masculine","singular"],["dative","neuter","singular"]]],["ον","οσ",[["accusative","masculine","singular"],["nominative","neuter","singular"],["accusative","neuter","singular"]]],["οι","οσ",[["nominative","masculine","plural"]]],["ων","οσ",[["genitive","masculine","plural"],["genitive","neuter","plural"]]],["ησ","οσ",[["genitive","feminine","singular"]]],["ηι","οσ",[["dative","feminine","singular"]]],["ην","οσ",[["accusative","feminine","singular"]]],["αι","οσ",[["nominative","feminine","plural"]]],["ασ","οσ",[["accusative","feminine","plural"]]],["ει","ησ",[["dative","masculine","singular"],["dative","neuter","singular"]]],["εσ","ησ",[["nominative","neuter","singular"],["accusative","neuter","singular"]]],["ων","ησ",[["genitive","masculine","plural"],["genitive","neuter","plural"]]],["ει","ευσ",[["dative","masculine","singular"]]],["εα","ευσ",[["accusative","masculine","singular"]]],["α","οσ",[["nominative","neuter","plural"],["accusative","neuter","plural"]]],["η","οσ",[["nominative","feminine","singular"]]],["η","ησ",[["accusative","masculine","singular"],["nominative","neuter","plural"],["accusative","neuter","plural"]]],["α","ησ",[["nominative","neuter","plural"],["accusative","neuter","plural"]]]],"_CASOS_FORMAS_NOME":["genitive","dative","accusative","vocative"],"_FIM_NOME":[["οισι",["dative",null,"plural"]],["αισι",["dative",null,"plural"]],["οιο",["genitive",null,"singular"]],["ηοσ",["genitive",null,"singular"]],["εωσ",["genitive",null,"singular"]],["ουσ",["genitive",null,"singular"],["accusative",null,"plural"]],["οισ",["dative",null,"plural"]],["αισ",["dative",null,"plural"]],["εω",["genitive",null,"singular"]],["αο",["genitive",null,"singular"]],["ων",["genitive",null,"plural"]],["ω!",["dative",null,"singular"]],["η!",["dative",null,"singular"]],["α!",["dative",null,"singular"]],["ου",["genitive",null,"singular"]],["ον",["accusative",null,"singular"]],["ην",["accusative",null,"singular"]],["αν",["accusative",null,"singular"]],["ιν",["accusative",null,"singular"]],["υν",["accusative",null,"singular"]],["εα",["accusative",null,"singular"]],["ει",["dative",null,"singular"]],["εσ",["nominative",null,"plural"]],["οι",["nominative",null,"plural"]],["αι",["nominative",null,"plural"]],["ησ",["genitive",null,"singular"]],["ασ",["genitive",null,"singular"],["accusative",null,"plural"]],["οσ",["genitive",null,"singular"]],["ι",["dative",null,"singular"]],["α",["accusative",null,"singular"]],["ε",["vocative",null,"singular"]]],"_LINHAS_CASOS":["nominative","genitive","dative","accusative","vocative"],"_COLS_GENERO":["masculine singular","feminine singular","neuter singular","masculine plural","feminine plural","neuter plural"]},"cls":{"Lingua":{"codigo":"","art_com_possessivo":true,"art_com_proprio":false,"cabeca":"primeira","negacoes":[],"artigos":null,"artigo_inicial":null,"adj_depois":false,"antepostos":{"__set__":[]},"atonos":{},"atonos_acus":{"__set__":[]},"objeto_antes":false,"sem_artigo":false,"prefixo_artigo":"","estar":null,"em_entrar":null,"adverbiais":{},"fixas":{},"uns_outros":null,"artigo_subst":{},"fsubj":"pres"},"LinguaPadrao":{},"LinguaRomanica":{"adj_depois":true,"SER":null,"ESTAR":null,"TENDO":"","QUE_SUBJ":"que","QUE_REL":"que","reflexivos":[],"TEMPO_PASSIVA":{"aor":"perf","perf":"perf"}},"LinguaES":{"codigo":"es","atonos_acus":{"__set__":["la","las","lo","los"]},"art_com_possessivo":false,"SER":"ser","ESTAR":"estar","TENDO":"habiendo","negacoes":["no"],"artigos":["el","la","los","las"],"artigo_inicial":"(el|la|los|las) ","reflexivos":["me","te","se","nos","os","se"],"antepostos":{"__set__":["alguna","algunas","alguno","algunos","ambos","antigua","antiguas","antiguo","antiguos","aquel","aqueles","breve","breves","buena","buenas","bueno","buenos","cada","cadas","cierta","ciertas","cierto","ciertos","cualquier","cualquieres","cuanta","cuantas","cuanto","cuantos","demases","demás","ese","eses","este","estes","grande","grandes","larga","largas","largo","largos","mala","malas","malo","malos","mera","meras","mero","meros","mi","mis","misma","mismas","mismo","mismos","mucha","muchas","mucho","muchos","ninguna","ningunas","ninguno","ningunos","nuestra","nuestras","nuestro","nuestros","nueva","nuevas","nuevo","nuevos","otra","otras","otro","otros","pequeña","pequeñas","pequeño","pequeños","plena","plenas","pleno","plenos","pobre","pobres","poca","pocas","poco","pocos","primera","primeras","primero","primeros","propia","propias","propio","propios","santa","santas","santo","santos","segunda","segundas","segundo","segundos","su","suma","sumas","sumo","sumos","sus","tal","tales","tanta","tantas","tanto","tantos","tercera","terceras","tercero","terceros","toda","todas","todo","todos","tu","tus","varios","vieja","viejas","viejo","viejos","vuestra","vuestras","vuestro","vuestros","última","últimas","último","últimos","única","únicas","único","únicos"]},"estar":"estar","em_entrar":"en","adverbiais":{"τέλος":"por fin","ἀρχήν":"al principio"},"fixas":{"ταῦτα":"estas cosas","τοῦτο":"esto","ἐκεῖνα":"aquellas cosas","ἐκεῖνο":"aquello","τάδε":"estas cosas","τόδε":"esto"},"uns_outros":{"uns":["uno","una","unos","unas"],"outros":["otro","otra","otros","otras"],"ele":["él","ella","ellos","ellas"]},"atonos":{"me":"me","a mí":"me","te":"te","a ti":"te","nos":"nos","a nosotros":"nos","os":"os","a vosotros":"os","a él":"le","a ella":"le","a ellos":"les","a ellas":"les","él":"lo","ella":"la","ellos":"los","ellas":"las"},"_FEM":{"__set__":["arte","base","calle","canción","carne","certidumbre","clase","col","corriente","costumbre","cumbre","cárcel","estación","fase","fe","fiebre","flor","frase","frente","fuente","gente","gloria","hambre","hiel","imagen","juventud","lección","ley","llave","lumbre","luz","madre","mano","mente","miel","mies","muchedumbre","muerte","mujer","multitud","nación","nave","nieve","noche","nupcias","opinión","orden","parte","pasión","paz","piel","podredumbre","prisión","quietud","razón","red","región","religión","sal","salud","sangre","sed","serpiente","servidumbre","sien","simiente","suerte","tarde","tinieblas","torre","tribu","vez","virtud","visión","voz"]},"_MASC":{"__set__":["aroma","atleta","axioma","carisma","cisma","clima","cometa","corazón","diadema","dilema","diploma","dogma","drama","déspota","día","emblema","enigma","esquema","estigma","fantasma","guía","hipócrita","idioma","idiota","lema","mapa","mar","monarca","pan","papa","patriarca","pirata","planeta","poema","poeta","prisma","problema","profeta","programa","sistema","sol","síntoma","tema","teorema","tetrarca"]}},"LinguaIT":{"atonos_acus":{"__set__":["la","li","lo"]},"codigo":"it","SER":"essere","ESTAR":null,"TENDO":"avendo","QUE_SUBJ":"che","QUE_REL":"che","negacoes":["non"],"artigos":["il","la","i","le"],"artigo_inicial":"(il|lo|la|i|gli|le) |l'","reflexivos":["mi","ti","si","ci","vi","si"],"em_entrar":"in","adverbiais":{"τέλος":"infine","ἀρχήν":"all'inizio"},"fixas":{"ταῦτα":"queste cose","τοῦτο":"questo","ἐκεῖνα":"quelle cose","ἐκεῖνο":"quello","τάδε":"queste cose","τόδε":"questo"},"uns_outros":{"uns":["uno","una","alcuni","alcune"],"outros":["l'altro","l'altra","altri","altre"],"ele":["egli","ella","essi","esse"]},"artigo_subst":{"il":"colui","la":"colei","i":"coloro","le":"coloro","lo":"colui","gli":"coloro"},"atonos":{"mi":"mi","a me":"mi","ti":"ti","a te":"ti","ci":"ci","a noi":"ci","vi":"vi","a voi":"vi","a lui":"gli","a lei":"le","lui":"lo","lei":"la","loro":"li"},"_FEM":{"__set__":["arte","canzone","carne","chiave","città","classe","corrente","croce","fame","febbre","fede","fonte","fronte","gente","gioventù","gratitudine","immagine","legge","lezione","lode","luce","madre","mano","mente","moglie","moltitudine","morte","nave","nazione","neve","notte","opinione","origine","pace","parte","passione","pelle","prigione","radice","ragione","regione","religione","salute","schiavitù","serie","serpe","sete","solitudine","sorgente","sorte","specie","stagione","superficie","torre","tribù","virtù","visione","voce","volta"]},"_MASC":{"__set__":["aroma","assioma","atleta","carisma","clima","cometa","cuore","despota","diadema","dilemma","dio","diploma","dogma","dramma","emblema","enigma","fantasma","fiore","fratello","giorno","idioma","idiota","ipocrita","mare","monarca","padre","pane","papa","patriarca","pianeta","pirata","poema","poeta","prisma","problema","profeta","programma","re","schema","scisma","sintomo","sistema","sole","stigma","tema","teorema","tetrarca"]},"antepostos":{"__set__":["alcuna","alcune","alcuni","alcuno","altra","altre","altri","altro","amba","ambe","ambi","ambo","antica","antiche","antici","antico","bella","belle","belli","bello","breve","brevi","buona","buone","buoni","buono","cattiva","cattive","cattivi","cattivo","certa","certe","certi","certo","grande","grandi","lunga","lunghe","lunghi","lungo","mera","mere","meri","mero","mia","mie","miei","mio","molta","molti","molto","nessuna","nessune","nessuni","nessuno","nostra","nostre","nostri","nostro","nuova","nuove","nuovi","nuovo","ogni","piccola","piccole","piccoli","piccolo","piena","piene","pieni","pieno","poca","poche","pochi","poco","povera","povere","poveri","povero","prima","prime","primi","primo","propri","propria","proprie","proprio","qualche","qualchi","quanta","quante","quanti","quanto","quella","quelle","quelli","quello","questa","queste","questi","questo","santa","sante","santi","santo","seconda","seconde","secondi","secondo","somma","somme","sommi","sommo","stessa","stesse","stessi","stesso","sua","sue","suo","suoi","tale","tali","tanta","tante","tanti","tanto","terza","terze","terzi","terzo","tua","tue","tuo","tuoi","tutta","tutte","tutti","tutto","ultima","ultime","ultimi","ultimo","unica","uniche","unichi","unico","vari","vecchi","vecchia","vecchie","vecchio","vostra","vostre","vostri","vostro"]}},"LinguaFR":{"codigo":"fr","atonos_acus":{"__set__":["la","le","les"]},"art_com_possessivo":false,"SER":"être","ESTAR":null,"TENDO":"ayant","QUE_SUBJ":"que","QUE_REL":"qui","negacoes":["ne","n'","pas"],"artigos":["le","la","les","les"],"artigo_inicial":"(le|la|les) |l'","reflexivos":["me","te","se","nous","vous","se"],"em_entrar":"dans","adverbiais":{"τέλος":"enfin","ἀρχήν":"au début"},"fixas":{"ταῦτα":"ces choses","τοῦτο":"cela","ἐκεῖνα":"ces choses-là","ἐκεῖνο":"cela","τάδε":"ces choses","τόδε":"ceci"},"uns_outros":{"uns":["l'un","l'une","les uns","les unes"],"outros":["l'autre","l'autre","les autres","les autres"],"ele":["il","elle","ils","elles"]},"artigo_subst":{"le":"celui","la":"celle","les":"ceux"},"atonos":{"me":"me","moi":"me","à moi":"me","te":"te","toi":"te","à toi":"te","nous":"nous","à nous":"nous","vous":"vous","à vous":"vous","à lui":"lui","à elle":"lui","à eux":"leur","à elles":"leur","lui":"le","elle":"la","eux":"les","elles":"les"},"_FEM":{"__set__":["chair","chaleur","cité","clef","clé","couleur","cour","croix","dent","douleur","erreur","faim","femme","fille","fin","fleur","foi","fois","forêt","gent","hauteur","humeur","image","largeur","loi","longueur","lumière","main","mer","mort","mère","nation","nef","nuit","odeur","opinion","paix","parole","part","passion","peur","prison","profondeur","raison","religion","région","saison","soif","source","sueur","sœur","terre","tour","valeur","vie","ville","vision","voix","âme"]},"_MASC":{"__set__":["ange","athlète","athée","axiome","climat","comète","cœur","despote","dieu","dilemme","dogme","drame","emblème","fantôme","frère","génie","homme","hypocrite","idiot","lycée","marin","monarque","monde","musée","navire","nombre","pain","pape","patriarche","peuple","pirate","planète","poème","poète","prisme","problème","programme","prophète","pygmée","père","rivage","roi","sacrifice","scarabée","schéma","signe","silence","siècle","soldat","soleil","stigmate","symptôme","système","temple","thème","théorème","trophée","tétrarque","verbe"]},"antepostos":{"__set__":["ambo","amboe","amboes","ambos","ancien","ancienne","anciennes","anciens","aucun","aucune","aucunes","aucuns","autre","autres","beau","beaux","belle","belles","bon","bonne","bonnes","bons","bref","brefe","brefes","brefs","ce","certain","certaine","certaines","certains","ces","cet","cets","cette","cettes","chaque","chaques","dernier","derniers","dernière","dernières","grand","grande","grandes","grands","gros","grosse","grosses","haut","haute","hautes","hauts","jeune","jeunes","long","longs","longue","longues","ma","mauvais","mauvaise","mauvaises","mes","mon","même","mêmes","nos","notre","nouveau","nouveaux","nouvelle","nouvelles","pauvre","pauvres","petit","petite","petites","petits","plusieurs","plusieurse","plusieurses","premier","premiers","première","premières","pur","pure","pures","purs","quelque","quelques","sa","saint","sainte","saintes","saints","second","seconde","secondes","seconds","ses","seul","seulle","seulles","seuls","son","ta","tant","tante","tantes","tants","tel","telle","telles","tels","tes","ton","tout","toute","toutes","touts","troisième","troisièmes","vieille","vieilles","vieux","vos","votre"]}},"LinguaEN":{"codigo":"en","negacoes":["not"],"artigos":["the","the","the","the"],"artigo_inicial":"(the|a|an) ","art_com_possessivo":false,"em_entrar":"into","adverbiais":{"τέλος":"finally","ἀρχήν":"at first"},"fixas":{"ταῦτα":"these things","τοῦτο":"this","ἐκεῖνα":"those things","ἐκεῖνο":"that","τάδε":"these things","τόδε":"this"},"uns_outros":{"uns":["one","one","some","some"],"outros":["the other","the other","others","others"],"ele":["he","she","they","they"]},"_IRREG_PL":{"man":"men","woman":"women","child":"children","foot":"feet","tooth":"teeth","mouse":"mice","goose":"geese","ox":"oxen","person":"people","sheep":"sheep","fish":"fish","deer":"deer","swine":"swine","louse":"lice","die":"dice","brother":"brothers","life":"lives","wife":"wives","knife":"knives","leaf":"leaves","wolf":"wolves","half":"halves","self":"selves","thief":"thieves","loaf":"loaves","calf":"calves","shelf":"shelves","sheaf":"sheaves","staff":"staves","hero":"heroes","potato":"potatoes","tomato":"tomatoes","echo":"echoes"}},"LinguaDE":{"codigo":"de","art_com_possessivo":false,"artigo_subst":{"der":"der,","die":"die,","das":"das,"},"cabeca":"ultima","em_entrar":"in","adverbiais":{"τέλος":"schließlich","ἀρχήν":"anfangs"},"fixas":{"ταῦτα":"dies","τοῦτο":"dies","ἐκεῖνα":"jenes","ἐκεῖνο":"jenes","τάδε":"dies","τόδε":"dies"},"uns_outros":{"uns":["der eine","die eine","die einen","die einen"],"outros":["der andere","die andere","die anderen","die anderen"],"ele":["er","sie","sie","sie"]}},"LinguaRU":{"codigo":"ru","negacoes":["не"],"sem_artigo":true,"adverbiais":{"τέλος":"наконец","ἀρχήν":"сначала"},"fixas":{"ταῦτα":"это","τοῦτο":"это","ἐκεῖνα":"то","ἐκεῖνο":"то","τάδε":"это","τόδε":"это"},"uns_outros":{"uns":["один","одна","одни","одни"],"outros":["другой","другая","другие","другие"],"ele":["он","она","они","они"]},"_FEM_B":{"__set__":["боль","вещь","власть","глубь","грудь","даль","дверь","дочь","жизнь","кость","кровь","лошадь","любовь","мать","медь","милость","мудрость","мысль","мышь","ночь","ось","печаль","плоть","правда","пыль","радость","речь","рысь","сеть","сила","слабость","смерть","соль","степь","страсть","тень","ткань","цель","часть","честь"]},"_MASC_A":{"__set__":["дядя","мужчина","папа","пророк","слуга","судья","юноша"]},"_PL_IRREG":{"человек":"люди","ребёнок":"дети","брат":"братья","друг":"друзья","сын":"сыновья","муж":"мужья","лист":"листья","стул":"стулья","дом":"дома","город":"города","глаз":"глаза","лес":"леса","берег":"берега","век":"века","голос":"голоса","остров":"острова","учитель":"учителя","имя":"имена","время":"времена","мать":"матери","дочь":"дочери","небо":"небеса","чудо":"чудеса","ухо":"уши","око":"очи","хозяин":"хозяева","господин":"господа","отец":"отцы","день":"дни","сон":"сны","конец":"концы","рот":"рты","лев":"львы","камень":"камни","огонь":"огни","угол":"углы","орёл":"орлы","пёс":"псы","кусок":"куски","песок":"пески","бог":"боги","князь":"князья","дерево":"деревья","крыло":"крылья","перо":"перья","колено":"колени","плечо":"плечи","христианин":"христиане","гражданин":"граждане","крестьянин":"крестьяне","египтянин":"египтяне","римлянин":"римляне","афинянин":"афиняне","волос":"волосы","цветок":"цветы","котёнок":"котята","царь":"цари","сосед":"соседи","чёрт":"черти","мир":"миры","народ":"народы","корабль":"корабли","моряк":"моряки"},"_POSS":{"мой":["моя","моё","мои"],"твой":["твоя","твоё","твои"],"свой":["своя","своё","свои"],"наш":["наша","наше","наши"],"ваш":["ваша","ваше","ваши"],"весь":["вся","всё","все"],"этот":["эта","это","эти"],"тот":["та","то","те"],"один":["одна","одно","одни"]}},"LinguaEL":{"codigo":"el","art_com_proprio":true,"atonos_acus":{"__set__":["τα","την","τις","το","τον"]},"artigo_subst":{"ο":"αυτός","η":"αυτή","οι":"αυτοί","το":"αυτό","τα":"αυτά"},"negacoes":["δεν","μην","μη"],"artigos":["ο","η","οι","οι","το","τα"],"artigo_inicial":"(ο|η|το|οι|τα) ","adverbiais":{"τέλος":"τελικά","ἀρχήν":"αρχικά"},"fixas":{"ταῦτα":"αυτά","τοῦτο":"αυτό","ἐκεῖνα":"εκείνα","ἐκεῖνο":"εκείνο","τάδε":"αυτά","τόδε":"αυτό"},"uns_outros":{"uns":["ο ένας","η μία","άλλοι","άλλες"],"outros":["ο άλλος","η άλλη","άλλοι","άλλες"],"ele":["αυτός","αυτή","αυτοί","αυτές"]},"atonos":{"σε μένα":"μου","εμένα":"με","με":"με","σε σένα":"σου","εσένα":"σε","σε":"σε","σε μας":"μας","μας":"μας","σε σας":"σας","σας":"σας","σε αυτόν":"του","σε αυτήν":"της","σε αυτούς":"τους","σε αυτές":"τους","αυτόν":"τον","αυτήν":"την","αυτούς":"τους","αυτές":"τις","αυτό":"το","αυτά":"τα"},"_ART_CASO":{"nominative":["ο","η","το","οι","οι","τα"],"genitive":["του","της","του","των","των","των"],"accusative":["τον","την","το","τους","τις","τα"],"dative":["στον","στην","στο","στους","στις","στα"],"vocative":["","","","","",""]}},"LinguaJA":{"codigo":"ja","cabeca":"ultima","sem_artigo":true,"objeto_antes":true,"adverbiais":{"τέλος":"最後に","ἀρχήν":"初めに"},"fixas":{"ταῦτα":"これらのこと","τοῦτο":"これ","ἐκεῖνα":"あれらのこと","ἐκεῖνο":"あれ","τάδε":"これらのこと","τόδε":"これ"},"uns_outros":{"uns":["ある者は","ある者は","ある者たちは","ある者たちは"],"outros":["他の者は","他の者は","他の者たちは","他の者たちは"],"ele":["彼は","彼女は","彼らは","彼女らは"]}},"LinguaKO":{"codigo":"ko","cabeca":"ultima","sem_artigo":true,"objeto_antes":true,"adverbiais":{"τέλος":"마침내","ἀρχήν":"처음에"},"fixas":{"ταῦτα":"이것들","τοῦτο":"이것","ἐκεῖνα":"저것들","ἐκεῖνο":"저것","τάδε":"이것들","τόδε":"이것"},"uns_outros":{"uns":["어떤 이는","어떤 이는","어떤 이들은","어떤 이들은"],"outros":["다른 이는","다른 이는","다른 이들은","다른 이들은"],"ele":["그는","그녀는","그들은","그녀들은"]}},"LinguaZH":{"codigo":"zh","sem_artigo":true,"adverbiais":{"τέλος":"最后","ἀρχήν":"起初"},"fixas":{"ταῦτα":"这些事","τοῦτο":"这","ἐκεῖνα":"那些事","ἐκεῖνο":"那","τάδε":"这些事","τόδε":"这"},"uns_outros":{"uns":["有的人","有的人","有的人","有的人"],"outros":["有的人","有的人","有的人","有的人"],"ele":["他","她","他们","她们"]},"_ESTADO":["是","在","有","为","成为","像","属于"]},"LinguaAR":{"codigo":"ar","adj_depois":true,"prefixo_artigo":"ال","adverbiais":{"τέλος":"أخيرًا","ἀρχήν":"في البدء"},"fixas":{"ταῦτα":"هذه الأمور","τοῦτο":"هذا","ἐκεῖνα":"تلك الأمور","ἐκεῖνο":"ذلك","τάδε":"هذه الأمور","τόδε":"هذا"},"uns_outros":{"uns":["أحدهم","إحداهن","بعضهم","بعضهن"],"outros":["الآخر","الأخرى","آخرون","أخريات"],"ele":["هو","هي","هم","هن"]}},"LinguaPT":{"codigo":"pt","art_com_proprio":true,"atonos_acus":{"__set__":["a","as","o","os"]},"adj_depois":true,"artigos":["o","a","os","as"],"artigo_inicial":"(o|a|os|as) ","estar":"estar","em_entrar":"em","fsubj":"fsubj","negacoes":["não"],"uns_outros":{"uns":["um","uma","uns","umas"],"outros":["outro","outra","outros","outras"],"ele":["ele","ela","eles","elas"]},"_TEMPO":{"aor":"perf"}}}});
   var PYM = PYD.mod;
   function aplicarAtributos(cls, nome) {
     var a = PYD.cls[nome] || {};
@@ -1005,6 +1019,8 @@
     "jazer": { pres: "jazo jazes jaz jazemos jazeis jazem" },
     "doer": { pres: "doo dóis dói doemos doeis doem" },
     "moer": { pres: "moo móis mói moemos moeis moem" },
+    "reunir": { pres: "reúno reúnes reúne reunimos reunis reúnem", subj: "reúna reúnas reúna reunamos reunais reúnam" },
+    "proibir": { pres: "proíbo proíbes proíbe proibimos proibis proíbem", subj: "proíba proíbas proíba proibamos proibais proíbam" },
     "abrir": { part: "aberto" }, "cobrir": { part: "coberto" }, "escrever": { part: "escrito" },
     "morrer": {}, "nascer": {}
   };
@@ -1149,7 +1165,7 @@
     "patriarca monarca papa poeta atleta pirata tetrarca jesuíta guia pária déspota idiota hipócrita " +
     "nauta argonauta astronauta coração pão chão cão irmão cidadão cristão grão órgão sótão bastão algodão " +
     "leão ladrão capitão sabão feijão trovão verão limão mamão peão escorpião caminhão alemão");
-  var PT_INVARIAVEIS = conjunto("lápis vírus ônibus pires tórax ônix fênix tênis atlas bíceps");
+  var PT_INVARIAVEIS = conjunto("lápis vírus ônibus pires tórax ônix fênix tênis atlas bíceps três");
   var PT_PREP = conjunto("de do da dos das em no na nos nas para por pelo pela com sem sob sobre entre até que e " +
     "ou a ao à aos às como contra desde após perante ante");
   var PT_FIXAS = conjunto("não muito mais menos bem mal pouco tão já sempre nunca");
@@ -1184,7 +1200,7 @@
     if (low.endsWith("ão")) return p.slice(0, -2) + "ões";
     if (low.endsWith("ês")) return p.slice(0, -2) + "eses";
     if (fimEm(low, ["al", "ol", "ul"])) return !low.endsWith("ol") ? p.slice(0, -1) + "is" : p.slice(0, -2) + "óis";
-    if (low.endsWith("el")) return p.slice(0, -2) + "éis";
+    if (low.endsWith("el")) return p.slice(0, -2) + (/[áéíóúâêô]/.test(low.slice(0, -2)) ? "eis" : "éis");  // papel -> papéis; admirável -> admiráveis
     if (low.endsWith("il")) return /[áéíóúâêô]/.test(low.slice(0, -2)) ? p.slice(0, -2) + "eis" : p.slice(0, -1) + "s";
     if (low.endsWith("m")) return p.slice(0, -1) + "ns";
     if (fimEm(low, ["r", "z"])) return p + "es";
@@ -1193,13 +1209,15 @@
         return !low.endsWith("ês") ? p + "es" : p.slice(0, -2) + "eses";
       return p;
     }
-    if ("aeiouáéíóúâêô".indexOf(ultimo(low)) >= 0) return p + "s";
+    if ("aeiouáéíóúâêôãõ".indexOf(ultimo(low)) >= 0) return p + "s";
     return p;
   }
   function ptFemAdjetivo(p) {
     var low = p.toLowerCase();
     var esp = { "bom": "boa", "mau": "má", "são": "sã", "judeu": "judia", "europeu": "europeia",
-                "plebeu": "plebeia", "hebreu": "hebreia", "ateu": "ateia" };
+                "plebeu": "plebeia", "hebreu": "hebreia", "ateu": "ateia", "meu": "minha", "teu": "tua",
+                "seu": "sua", "este": "esta", "esse": "essa", "aquele": "aquela", "ele": "ela", "um": "uma",
+                "algum": "alguma", "nenhum": "nenhuma", "dois": "duas" };
     if (has(esp, low)) return esp[low];
     if (low.endsWith("o")) return p.slice(0, -1) + "a";
     if (low.endsWith("ão")) return p.slice(0, -2) + "ã";
@@ -1210,6 +1228,7 @@
   }
   function ptFlexionarFrase(frase, plural, feminino, adjetivo) {
     var palavras = frase.split(" ");
+    if (PYM._PT_NAO_FLEXIONA.has(palavras[0].toLowerCase())) return frase;  // "que se desvanece", "sem fama"
     for (var k = 0; k < palavras.length; k++) {
       var w = palavras[k];
       if ((k > 0 && PT_PREP.has(w.toLowerCase())) || !w || !ehLetra(w[0])) break;
@@ -1271,6 +1290,20 @@
     return false;
   }
   function tempoGrego(palavra, lema) {
+    var t = tempoGregoBase(palavra, lema);
+    if (["pres", "fut", "perf"].indexOf(t) < 0) return t;
+    var f = grSimples(palavra), l = grSimples(lema);
+    if (aumentoRaiz(f, l)) return "aor";
+    for (var i = 0; i < PREVERBIOS_GR.length; i++) {
+      var p = PREVERBIOS_GR[i];
+      var vs = [p[1]].concat(p[2], p[3]).sort(function (a, b) { return b.length - a.length || (a < b ? -1 : a > b ? 1 : 0); });
+      var vl = vs.filter(function (x) { return l.startsWith(x) && l.length > x.length + 2; })[0];
+      var vf = vs.filter(function (x) { return f.startsWith(x) && f.length > x.length + 2; })[0];
+      if (vl && vf && aumentoRaiz(f.slice(vf.length), l.slice(vl.length))) return "aor";
+    }
+    return t;
+  }
+  function tempoGregoBase(palavra, lema) {
     var f = grSimples(palavra), l = grSimples(lema);
     if (f === l) return "pres";
     var redup = grReduplicacao(f, l), pos = grAumento(f, l), raizL, t, i;
@@ -1359,6 +1392,9 @@
         }
       }
     }
+    if (tempo === null && modo === "infinitive")  // γενέσθαι: [infinitivo médio] + [aoristo]
+      for (i = 0; i < analises.length; i++)
+        if (modoDe(analises[i]) === null && tempoDe(analises[i]) !== null) { tempo = tempoDe(analises[i]); break; }
     if (tempo === null && (modo === "indicative" || modo === "participle" || modo === null)) tempo = tempoGrego(palavra, lema);
     var voz = null;
     if (tem(melhor, "passive") && !tem(melhor, "middle") && !tem(melhor, "mediopassive")) voz = "passiva";
@@ -1439,6 +1475,7 @@
     });
     m2.forEach(function (e) { t.push(["μεν" + e[0], "μενοσ", e[1], e[2], "m"]); });
     f2.forEach(function (e) { t.push(["μεν" + e[0], "μενοσ", e[1], e[2], "f"]); });
+    t.push(["μενα", "μενοσ", "nominative", true, "n"]);  // τὰ γενόμενα
     return t.map(function (x, i) { return [x, i]; })
             .sort(function (a, b) { return b[0][0].length - a[0][0].length || a[1] - b[1]; })
             .map(function (x) { return x[0]; });
@@ -1466,6 +1503,158 @@
     }
     return [null, null];
   }
+  function corrigirVerbete(dic, palavra, v) {
+    if (!dic) return v;
+    if (nfc(palavra.toLowerCase()) === "νυν") return dic._porLema.get("οὖν") || v;  // enclítico: "então"
+    var chave = chaveFlexao(palavra);
+    if (has(RELATIVO_LEITURAS, chave) && !has(ARTIGO_LEITURAS, chave) && (!v || chaveFlexao(v.lema) !== chave))
+      return dic._porLema.get("ὅς") || v;
+    if (v && dic.flexoes && tipoGlosa(v, dic._td || idem) !== "verbo") {
+      var an = dic.analisesForma(palavra, v);
+      if (an.some(function (a) { return tem(a, "participle"); })) {
+        var vp = participioMorf(dic, palavra)[0];
+        if (vp && !dic.flexionadas(v.lema, true).some(function (x) { return x[0] === vp; })) return null;
+      }
+    }
+    return v;
+  }
+  // verbo composto que o banco não traz: ἐπελαθόμην = ἐπ + ἐλαθόμην (λανθάνω) -> ἐπιλανθάνομαι
+  function compostoDesconhecido(dic, palavra) {
+    if (!dic || !dic.flexoes) return [null, null, null, null];
+    var td = dic._td || idem;
+    if (!dic._verbosSimples) {
+      var vsm = new Map();
+      dic.verbetes.forEach(function (v) {
+        if (tipoGlosa(v, td) === "verbo") { var k = grSimples(v.lema); if (!vsm.has(k)) vsm.set(k, v); }
+      });
+      dic._verbosSimples = vsm;
+    }
+    var f = grSimples(palavra), cands = [];
+    PREVERBIOS_GR.forEach(function (p) {
+      [p[1]].concat(p[2], p[3]).forEach(function (vr) { cands.push([p[1], vr, p[2].indexOf(vr) >= 0]); });
+    });
+    cands.sort(function (a, b) { return b[1].length - a[1].length || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0); });
+    for (var i = 0; i < cands.length; i++) {
+      var cheia = cands[i][0], vr = cands[i][1], elidida = cands[i][2];
+      if (!f.startsWith(vr) || f.length - vr.length < 4) continue;
+      var resto = f.slice(vr.length);
+      if (elidida && !ehVogalGr(resto[0])) continue;
+      var lista = dic.flexionadas(resto, false);
+      for (var j = 0; j < lista.length; j++) {
+        var vs = lista[j][0];
+        if (tipoGlosa(vs, td) !== "verbo") continue;
+        var ls = grSimples(vs.lema), raizes = [ls];
+        if (ls.endsWith("ω")) raizes.push(ls.slice(0, -1) + "ομαι");
+        else if (ls.endsWith("ομαι")) raizes.push(ls.slice(0, -4) + "ω");
+        for (var q = 0; q < PREVERBIOS_GR.length; q++) {
+          var pq = PREVERBIOS_GR[q];
+          if (pq[1] !== cheia) continue;
+          var vars = [pq[1]].concat(pq[2], pq[3]);
+          for (var w = 0; w < vars.length; w++)
+            for (var z = 0; z < raizes.length; z++) {
+              var comp = dic._verbosSimples.get(vars[w] + raizes[z]);
+              if (comp) return [comp, lista[j][1], lista[j][2], vs];
+            }
+        }
+      }
+    }
+    return [null, null, null, null];
+  }
+  function compostoMorf(dic, palavra) {
+    var c = compostoDesconhecido(dic, palavra);
+    if (!c[0]) return [null, null];
+    var an = dic.flexoes.analises;
+    var as = String(c[2]).split(",").filter(function (i) { return /^\d+$/.test(i) && +i < an.length; })
+      .map(function (i) { return an[+i].split(/\s+/).filter(Boolean); });
+    if (!as.length) return [null, null];
+    return [c[0], escolherAnalise(as, c[1], c[0].lema)];
+  }
+  // jônico (Heródoto) -> ático: ἱστορίης -> ἱστορίας; βαρβάροισι -> βαρβάροις; θωμαστά -> θαυμαστά
+  var MARCAS_J = "[\u0300-\u0344\u0346-\u036f]*";
+  var JONICO = [[new RegExp("([ειρ]" + MARCAS_J + ")η(" + MARCAS_J + "\u0345?" + MARCAS_J + ")([ςν]?)$", "g"), "$1α$2$3"],
+                [new RegExp("ο(" + MARCAS_J + ")ι(" + MARCAS_J + ")σιν?$", "g"), "οι$1$2ς"],
+                [new RegExp("η(" + MARCAS_J + ")\u0345(" + MARCAS_J + ")σιν?$", "g"), "αι$1$2ς"],
+                [new RegExp("θω(" + MARCAS_J + ")μ", "g"), "θαυ$1μ"], [/ωυτ/g, "αυτ"], [/ησσ/g, "ασσ"]];
+  function atico(palavra) {
+    var s = nfd(palavra);
+    JONICO.forEach(function (r) { s = s.replace(r[0], r[1]); });
+    var cands = [s], m = new RegExp("ε(" + MARCAS_J + ")ος$").exec(s);
+    if (m) cands = [s.slice(0, m.index) + "ε" + m[1] + "ως", s.slice(0, m.index) + "ους"];
+    return cands.map(nfc).filter(function (c) { return c !== nfc(palavra); });
+  }
+  function chaveArtigoAtico(forma) { return has(ARTIGO_FORMAS, nfc(nfd(forma.toLowerCase()).split(GRAVE).join(AGUDO))); }
+  function buscaJonica(dic, palavra, aposArt) {
+    if (!dic) return [palavra, null];
+    var v = dic.glosar(palavra), cs = atico(palavra);
+    var verboImpossivel = !!aposArt && !!v && tipoGlosa(v, dic._td || idem) === "verbo" &&
+      !dic.analisesForma(palavra, v).some(function (a) { return tem(a, "participle") || tem(a, "infinitive"); });
+    for (var i = 0; i < cs.length; i++) {
+      if (chaveArtigoAtico(cs[i]) || !v || verboImpossivel) {
+        var vc = dic.glosar(cs[i]);
+        if (vc) return [cs[i], vc];
+      }
+    }
+    return [palavra, v];
+  }
+  function inicioDeFrase(antes) {
+    antes = antes.replace(/\s+$/, "");
+    return !antes || ".;·!?;\n:".indexOf(antes[antes.length - 1]) >= 0;
+  }
+  // Φοίνικας (fora do começo da frase) é Φοῖνιξ, não φοῖνιξ (púrpura)
+  function maiuscula(dic, palavra, v, antes) {
+    if (!dic || !v || !ehMaiusculaInicial(palavra) || ehMaiusculaInicial(v.lema) || inicioDeFrase(antes)) return null;
+    return dic._porLema.get(nfc(v.lema.charAt(0).toUpperCase() + v.lema.slice(1))) || null;
+  }
+  function genitivoJonico(palavra, atica) {
+    return atica !== palavra && grSimples(palavra).endsWith("ησ") && grSimples(atica).endsWith("ασ");
+  }
+  // o lema pela terminação: ἐξίτηλα -> ἐξίτηλος; ἀκλεᾶ -> ἀκλεής
+  function lemaProvavel(dic, palavra, td) {
+    if (!dic) return [null, []];
+    td = td || dic._td || idem;
+    var f = grSimplesIota(palavra, "ι"), FL = PYM._FIM_LEMA;
+    for (var i = 0; i < FL.length; i++) {
+      var fim = FL[i][0];
+      if (!f.endsWith(fim) || f.length - fim.length < 3) continue;
+      var cand = f.slice(0, f.length - fim.length) + FL[i][1], lista = dic._porGrega.get(chaveGrega(cand)) || [];
+      for (var j = 0; j < lista.length; j++) {
+        var v = lista[j];
+        if (grSimples(v.lema) === cand && tipoGlosa(v, td) !== "verbo" &&
+            ["substantivo", "adjetivo"].indexOf(classeGramatical(v, null, td)) >= 0)
+          return [v, FL[i][2].map(function (x) { return x.slice(); })];
+      }
+    }
+    return [null, []];
+  }
+  function lemaProvavelMorf(dic, palavra) {
+    var r = lemaProvavel(dic, palavra), v = r[0], ls = r[1];
+    if (!v) return [null, null];
+    var casos = new Set(ls.map(function (x) { return x[0]; })), generos = new Set(ls.map(function (x) { return x[1]; }));
+    var numeros = new Set(ls.map(function (x) { return x[2]; }));
+    var gen = { masculine: "m", feminine: "f", neuter: "n" }, c = ls[0][0], g = ls[0][1], n = ls[0][2];
+    return [v, { modo: null, tempo: null, pessoa: 3, plural: n === "plural", voz: null, caso: c,
+                 plural_certo: numeros.size === 1 && numeros.has("plural"), caso_certo: casos.size === 1 ? c : null,
+                 genero: gen[g], genero_certo: generos.size === 1 ? gen[g] : null }];
+  }
+  function infinitivoMorf(dic, palavra) {
+    if (!dic) return [null, null];
+    var f = grSimples(palavra), FI = PYM._FIM_INFINITIVO, LI = PYM._LEMA_INFINITIVO, EN = PYM._ENCURTA;
+    for (var k = 0; k < FI.length; k++) {
+      var fim = FI[k][0];
+      if (!f.endsWith(fim) || f.length < fim.length + 2) continue;
+      var raiz = f.slice(0, f.length - fim.length), ult = raiz.slice(-1);
+      var raizes = [raiz].concat((has(EN, ult) ? EN[ult] : []).map(function (x) { return raiz.slice(0, -1) + x; }));
+      for (var a = 0; a < raizes.length; a++)
+        for (var b = 0; b < LI.length; b++) {
+          var vs = dic._porGrega.get(chaveGrega(raizes[a] + LI[b])) || [];
+          for (var c = 0; c < vs.length; c++)
+            if (tipoGlosa(vs[c], dic._td || idem) === "verbo")
+              return [vs[c], { modo: "infinitive", tempo: FI[k][1], pessoa: 3, plural: false, voz: FI[k][2],
+                               caso: null, genero: "m", plural_certo: false, caso_certo: null, genero_certo: null }];
+        }
+    }
+    return [null, null];
+  }
   function sentidoMarcado(sigs, marcas) {
     for (var i = 0; i < sigs.length; i++) {
       var m = /^\(([^)]*)\)/.exec(sigs[i]);
@@ -1483,6 +1672,35 @@
     }
     return null;
   }
+  var FEMININO_COMUM = PYM.FEMININO_COMUM;  // ἡ θεός: a deusa
+  function artigoFeminino(infos, unidades) {
+    for (var i = unidades.length - 1; i >= 0; i--) {
+      var inf = infos.get(unidades[i][0]) || {};
+      if (inf.tipo === "artigo") return !!inf.fem_gr;
+      if (inf.tipo !== "adj") return false;
+    }
+    return false;
+  }
+  // αὐτός em português: ὁ αὐτός = o mesmo; sozinho no nominativo = ele mesmo (eu mesmo, se ἐγώ vem antes)
+  function autosPt(v, palavra, antes, infos, unidades) {
+    if (aposArtigo(infos, unidades))
+      return Object.assign({}, v, { significados: ["mesmo"], _sigs_pt: ["mesmo"], classe: "adjetivo" });
+    var forma = nfc(nfd(palavra.toLowerCase()).split(GRAVE).join(AGUDO));
+    if (!has(PYM.AUTOS_NOM_PT, forma)) return v;
+    var i = PYM.AUTOS_NOM_PT[forma], sujeito = i >= 2 ? "eles" : i === 0 ? "ele" : "ela";
+    var partes = antes.split(/[.;·:!?]/), frase = partes[partes.length - 1];
+    var palavras = (frase.match(/[\p{L}\p{N}_]+/gu) || []).map(function (w) {
+      return nfc(nfd(w.toLowerCase()).split(GRAVE).join(AGUDO));
+    });
+    var junto = true;
+    for (var k = palavras.length - 1; k >= 0; k--) {
+      var w = palavras[k];
+      if (has(PYM.AUTOS_PESSOA_PT, w)) { sujeito = junto ? "" : PYM.AUTOS_PESSOA_PT[w]; break; }
+      if (POSPOSITIVAS_GR.indexOf(w) < 0) junto = false;
+    }
+    var glosa = (sujeito + " " + PYM.AUTOS_MESMO_PT[i]).trim();
+    return Object.assign({}, v, { significados: [glosa], _sigs_pt: [glosa], classe: "advérbio" });
+  }
   function aposArtigo(infos, unidades) {
     for (var i = unidades.length - 1; i >= 0; i--) {
       var t = (infos.get(unidades[i][0]) || {}).tipo;
@@ -1499,6 +1717,7 @@
   var LUGAR_ESTAR = ["ἐν", "ἐπί", "παρά", "πρός", "ὑπό", "μετά", "σύν", "ἐκεῖ", "ὧδε", "ἐνθάδε", "ἐνταῦθα",
     "οἴκοι", "ἔνδον", "ἔξω", "πλησίον", "ἐγγύς", "μακράν", "ποῦ", "οὗ", "ἔνθα"];
   var POSSESSIVOS_GR = ["ἐμός", "σός", "ἡμέτερος", "ὑμέτερος", "σφέτερος"];
+  var DEMONSTRATIVOS_GR = ["οὗτος", "ἐκεῖνος", "ὅδε"];
   var CONJ_SUBJUNTIVO = ["ἐάν", "ὅταν", "ἐπάν", "ἵνα", "ὅπως", "ἄν", "μή"];
   var FORMAS_FIXAS_PT = { "ταῦτα": "estas coisas", "τοῦτο": "isto", "ἐκεῖνα": "aquelas coisas",
     "ἐκεῖνο": "aquilo", "τάδε": "estas coisas", "τόδε": "isto" };
@@ -1507,7 +1726,7 @@
   ("bom mau grande belo pequeno velho novo todo muito pouco outro mesmo próprio primeiro " +
    "último santo único certo tal cada ambos vário demais meu teu seu nosso vosso este esse " +
    "aquele tanto quanto qualquer nenhum algum segundo terceiro mero sumo pleno longo breve " +
-   "antigo justo pobre").split(" ").forEach(function (a) {
+   "antigo justo pobre um dois três quatro cinco seis sete oito nove dez doze cem mil").split(" ").forEach(function (a) {
     [a, ptPlural(a), ptFemAdjetivo(a), ptPlural(ptFemAdjetivo(a))].forEach(function (w) { PT_ANTEPOSTOS.add(w); });
   });
 
@@ -3740,7 +3959,10 @@
   function glosaMorf(L, dic, palavra, v, regente, analise, aposArt, conjuncao, tr, td) {
     var r0 = glosaFlexionada(dic, palavra, v, regente, tr, td), saida = r0[0], novo = r0[1];
     var tipo = tipoGlosa(v, td);
-    if ((tipo === null && sigsPtClasse(v, td) === "adjetivo") || POSSESSIVOS_GR.indexOf(v.lema) >= 0) tipo = "adj";
+    if ((tipo === null && sigsPtClasse(v, td) === "adjetivo") || POSSESSIVOS_GR.indexOf(v.lema) >= 0 ||
+        DEMONSTRATIVOS_GR.indexOf(v.lema) >= 0) tipo = "adj";
+    var numeral = tipo === null && L.codigo === "pt" && ["numeral", td("numeral")].indexOf(sigsPtClasse(v, td)) >= 0;
+    if (numeral) tipo = "adj";  // δύο: concorda e vai antes do substantivo (duas crianças)
     var info = { tipo: tipo };
     var sigs = v.significados && v.significados.length ? v.significados : [""];
     var forma = formaAguda(palavra);
@@ -3806,12 +4028,16 @@
       info.genero = gArt ? gArt[0] : L.genero(cabeca);
       if (info.genero === undefined) info.genero = null;
       if (!m && tipo === "nome" && L.comum(cabeca)) info.genero = null;
-      info.caso = a ? pg(a, "caso_certo") : (grSimples(palavra) === grSimples(v.lema) ? "nominative" : null);
+      info.caso = a ? pg(a, "caso_certo") : (grSimples(palavra) === grSimples(v.lema) ? "nominative" : casoNomeProprio(palavra, v, td));
       info.proprio = ["nome próprio", td("nome próprio")].indexOf(v.classe || "") >= 0;
       info.plural = !!(a && a.plural_certo);
       info.so_plural = tipo === "nome" && !!L.so_plural(cabeca);
       info.gen_gr = a ? pg(a, "genero_certo") : null;
       info.sem_analise = a === null;
+      if (numeral) {
+        info.numeral = true;
+        if (a === null && v.lema !== "εἷς") info.plural = true;  // δύο, τρεῖς: sempre plural
+      }
       // Ἀθῆναι, Δελφοί: o lema já é plural ("Atenas"); não pôr no plural de novo
       var lemaPlural = /(^|[ ,])(οἱ|αἱ|τά)$/.test(v.gram || "");
       if (tipo === "nome" && info.plural && !lemaPlural) novoNucleo = L.plural(novoNucleo);
@@ -3826,7 +4052,16 @@
     var k = modelo.indexOf("{}");
     return k < 0 ? modelo : modelo.slice(0, k) + x + modelo.slice(k + 2);
   }
-  function concordar(L, texto, unidades, infos) {
+  function ptInfinitivoPassado(g) {  // 'tornar-se' -> 'ter se tornado'; 'ser solto' -> 'ter sido solto'
+    var ws = g.split(" ");
+    if (ws[0] === "ser" && ws.length > 1) return ["ter", "sido"].concat(ws.slice(1)).join(" ");
+    var refl = ws[0].endsWith("-se"), verbo = refl ? ws[0].slice(0, -3) : ws[0];
+    var part = fimEm(verbo, ["ar", "er", "ir", "or", "ôr"]) ? ptConjugar(verbo, "part") : null;
+    if (!part) return g;
+    return ["ter"].concat(refl ? ["se"] : [], [part], ws.slice(1)).join(" ");
+  }
+  function concordar(L, texto, unidades, infos, tr) {
+    tr = tr || idem;
     unidades = unidades.slice().sort(function (a, b) { return a[0] - b[0]; });
     var novas = unidades.slice(), n = novas.length;
     var inf = unidades.map(function (u) { return infos.get(u[0]) || {}; });
@@ -3843,12 +4078,62 @@
       novas[j] = [b[0], b[1], tj === undefined ? a[2] : tj, a[3]];
     }
     var k, j, info, i, d;
+    // 0a) nome próprio em aposto, no mesmo caso: Καίσαρος Αὐγούστου -> de César Augusto
+    for (k = 1; k < n; k++) {
+      var c0 = inf[k].caso;
+      if (inf[k].proprio && inf[k - 1].proprio && has(MODELO_CASO, c0) && inf[k - 1].caso === c0 && colados(k - 1, k)) {
+        var pref0 = tr(MODELO_CASO[c0]).split("{}")[0];
+        if (pref0 && novas[k][2].indexOf(pref0) === 0) troca(k, novas[k][2].slice(pref0.length));
+      }
+    }
+    // 0) substantivo sem análise depois de artigo plural: ταῖς ἀδελφαῖς -> às irmãs
+    for (k = 0; k < n; k++) {
+      info = inf[k];
+      if (info.tipo !== "nome" || !info.sem_analise || info.plural || info.proprio) continue;
+      j = k - 1;
+      while (j >= 0 && inf[j].tipo === "adj" && colados(j, k)) j--;
+      if (j >= 0 && inf[j].tipo === "artigo" && inf[j].plural && colados(j, k)) {
+        info.plural = true;
+        if (!info.so_plural) troca(k, L.plural(novas[k][2]));
+      }
+    }
+    // 0b) αὐτός junto de artigo + substantivo no mesmo caso: αὐτὴ ἡ γυνή -> a própria mulher (só pt)
+    if (L.codigo === "pt")
+      for (k = 0; k < n; k++) {
+        if (lema[k] !== "αὐτός" || inf[k].tipo === "adj") continue;
+        var nome0 = null, art0 = null;
+        if (k + 2 < n && inf[k + 1].tipo === "artigo" && inf[k + 2].tipo === "nome" && colados(k, k + 2)) {
+          art0 = k + 1; nome0 = k + 2;
+        } else if (k >= 2 && inf[k - 1].tipo === "nome" && inf[k - 2].tipo === "artigo" && colados(k - 2, k)) {
+          art0 = k - 2; nome0 = k - 1;
+        }
+        var fA = nfc(nfd(unidades[k][3].grego.toLowerCase()).split(GRAVE).join(AGUDO));
+        if (nome0 === null && k + 1 < n && inf[k + 1].tipo === "nome" && inf[k + 1].proprio && colados(k, k + 1) &&
+            has(PYM.AUTOS_NOM_PT, fA) && (pg(inf[k + 1], "caso") === null || inf[k + 1].caso === "nominative")) {
+          var iA = PYM.AUTOS_NOM_PT[fA];  // καὶ αὐτὸς Ἰησοῦς (sem artigo): o próprio Jesus
+          troca(k, "");
+          troca(k + 1, ["o", "a", "os", "as"][iA] + " " + PYM.AUTOS_PROPRIO_PT[iA] + " " + novas[k + 1][2]);
+          continue;
+        }
+        if (nome0 === null) continue;
+        var la = (PRONOMES_FIXOS["αὐτός"][chaveFlexao(unidades[k][3].grego)] || []).map(chaveL);
+        var lb = (ARTIGO_LEITURAS[chaveFlexao(unidades[art0][3].grego)] || []).map(chaveL);
+        if (!la.some(function (x) { return lb.indexOf(x) >= 0; })) continue;  // αὐτοῦ ὁ πατήρ: o pai dele
+        var g0 = pg(inf[nome0], "genero") || (inf[art0].fem_gr ? "f" : "m");
+        var i0 = (inf[nome0].plural ? 2 : 0) + (g0 === "f" ? 1 : 0);
+        troca(k, "");
+        troca(nome0, PYM.AUTOS_PROPRIO_PT[i0] + " " + novas[nome0][2]);
+      }
     // 1) adjetivos
     for (k = 0; k < n; k++) {
       info = inf[k];
       if (info.tipo !== "adj") continue;
       var artigoAntes = k > 0 && inf[k - 1].tipo === "artigo" && colados(k - 1, k);
       if (info.sem_analise && artigoAntes) info.plural = pg(inf[k - 1], "plural");
+      if (artigoAntes && !info.caso) {  // οἱ λόγιοι: nominativo (não vai com Φοίνικας)
+        var casosA = new Set((ARTIGO_LEITURAS[chaveFlexao(unidades[k - 1][3].grego)] || []).map(function (x) { return x[0]; }));
+        if (casosA.size === 1) info.caso = Array.from(casosA)[0];
+      }
       var melhor = null, ds = [1, -1, 2, -2, 3, -3];
       for (d = 0; d < ds.length; d++) {
         j = k + ds[d];
@@ -3860,6 +4145,18 @@
       info.junto_de = melhor;
       var v = (novas[k][3] || {}).verbete || {};
       var sigs = v.significados || [], sp = sigsPt(v), base = novas[k][2];
+      if (DEMONSTRATIVOS_GR.indexOf(lema[k]) >= 0) {
+        if (melhor === null) {  // sozinho: fica como pronome (deste, a este; ἥδε: esta)
+          var gd = pg(info, "gen_gr");
+          if ((gd === "m" || gd === "f") && (gd === "f" || info.plural) && novas[k][2]) {
+            var wsd = novas[k][2].split(" ");
+            wsd[wsd.length - 1] = L.flexionar_adj(wsd[wsd.length - 1], gd, pg(info, "plural"));
+            troca(k, wsd.join(" "));
+          }
+          continue;
+        }
+        if (sigs.length) base = resumirSignificado(sigs[0]);
+      }
       if (melhor === null && artigoAntes) {
         i = sentidoMarcado(sp, ["subst."]);
         if (i !== null && i < sigs.length) {
@@ -3890,8 +4187,12 @@
       if (info.tipo !== "artigo") continue;
       var nu = info.nu || "", palavras = novas[k][2].split(" ");
       var prox = k + 1 < n && colados(k, k + 1) ? lema[k + 1] : null;
+      var k2 = k + 2;
+      while (k2 < n && POSPOSITIVAS_GR.indexOf(lema[k2]) >= 0 && colados(k + 1, k2)) k2++;
+      var casosArt = (ARTIGO_LEITURAS[chaveFlexao(unidades[k][3].grego)] || []).map(function (x) { return x[0]; });
+      var outroCaso = k2 < n && inf[k2].caso && casosArt.length && casosArt.indexOf(inf[k2].caso) < 0;
       if ((prox === "μέν" || prox === "δέ") && L.uns_outros &&
-          (k + 2 >= n || ["nome", "adj"].indexOf(inf[k + 2].tipo) < 0)) {
+          (k2 >= n || ["nome", "adj"].indexOf(inf[k2].tipo) < 0 || outroCaso)) {
         var jj = (info.plural ? 2 : 0) + (info.fem_gr ? 1 : 0), nv;
         if (prox === "μέν") { nv = L.uns_outros.uns[jj]; contraste = true; troca(k + 1, ""); }
         else if (contraste) nv = L.uns_outros.outros[jj];
@@ -3957,6 +4258,18 @@
         if (art) { palavras[palavras.length - 1] = art; troca(k, palavras.join(" ")); }
       }
     }
+    // 2b) ἐκείνῃ τῇ ἡμέρᾳ: o demonstrativo leva a preposição do artigo (àquele dia)
+    if (["pt", "es", "it"].indexOf(L.codigo) >= 0)
+      for (k = 0; k < n - 2; k++) {
+        if (DEMONSTRATIVOS_GR.indexOf(lema[k]) >= 0 && inf[k + 1].tipo === "artigo" &&
+            pg(inf[k], "junto_de") === inf[k + 2] && colados(k, k + 2)) {
+          var pal2 = novas[k + 1][2].split(" ");
+          if (pal2.length && L.artigos && L.artigos.indexOf(pal2[pal2.length - 1]) >= 0) {
+            troca(k, pal2.slice(0, -1).concat([novas[k][2]]).join(" ").trim());
+            troca(k + 1, "");
+          }
+        }
+      }
     // 3) adjetivo e substantivo na ordem do idioma
     k = 0;
     while (k + 1 < n) {
@@ -3970,6 +4283,10 @@
       }
       k += 1;
     }
+    // 3b) numeral depois do substantivo vai para antes: παῖδες δύο -> duas crianças
+    for (k = 0; k < n - 1; k++)
+      if (inf[k].tipo === "nome" && inf[k + 1].numeral && pg(inf[k + 1], "junto_de") === inf[k] && colados(k, k + 1))
+        trocaPar(k, k + 1);
     if (!L.adj_depois) {
       for (k = 1; k + 1 < n; k++)
         if (inf[k].tipo === "artigo" && novas[k][2] === "" && inf[k - 1].tipo === "nome" &&
@@ -4027,6 +4344,31 @@
           if (ge) troca(k, ge);
         }
       }
+    if (L.codigo === "pt") {
+      // 5b) infinitivo aoristo depois de verbo de dizer ou pensar: passado (dizem ter se tornado)
+      for (k = 0; k < n; k++) {
+        var aI = inf[k].analise;
+        if (!aI || aI.modo !== "infinitive" || !novas[k][2]) continue;
+        var tI = aI.tempo || (tempoNominal(unidades[k][3].grego, lema[k] || "", "infinitive") === "aorist" ? "aor" : null);
+        if (tI !== "aor") continue;
+        var dsI = [-1, -2, -3, -4, 1, 2];
+        for (d = 0; d < dsI.length; d++) {
+          j = k + dsI[d];
+          if (!(j >= 0 && j < n) || /[.,;:·!?;\n]/.test(texto.slice(unidades[Math.min(j, k)][1], unidades[Math.max(j, k)][0])))
+            continue;
+          if (inf[j].finito && PYM.VERBOS_DIZER_GR.indexOf(lema[j]) >= 0) { troca(k, ptInfinitivoPassado(novas[k][2])); break; }
+        }
+      }
+      // 5c) verbo com συν- e o dativo de αὐτός: συνεπορεύετο αὐτοῖς -> viajava junto com eles
+      for (k = 1; k < n; k++) {
+        var fS = nfc(nfd(((unidades[k][3] || {}).grego || "").toLowerCase()).split(GRAVE).join(AGUDO));
+        if (lema[k] === "αὐτός" && has(AUTOS_FORMAS, fS) && AUTOS_FORMAS[fS][0] === "dative" && inf[k - 1].finito &&
+            colados(k - 1, k) && ["συν", "συμ", "συγ", "συλ", "συσ"].some(function (x) { return grSimples(lema[k - 1] || "").startsWith(x); })) {
+          troca(k, "com " + AUTOS_CASO.accusative[AUTOS_FORMAS[fS][1]]);
+          inf[k].caso = null;
+        }
+      }
+    }
     // 6) pronome átono antes do verbo
     for (k = 1; k < n; k++) {
       if (inf[k].tipo !== "pronome" || ["accusative", "dative"].indexOf(inf[k].caso) < 0 ||
@@ -4042,11 +4384,26 @@
       }
       trocaPar(k - 1, k, atono);
     }
-    // 7) δέ, γάρ, οὖν no começo da oração
-    for (k = 1; k < n; k++) {
-      var vv = (novas[k][3] || {}).verbete;
-      if (!vv || POSPOSITIVAS.indexOf(vv.lema) < 0 || !colados(k - 1, k)) continue;
-      if (k - 1 === 0 || /[.,;:·!?;\n]/.test(texto.slice(novas[k - 2][1], novas[k - 1][0]))) trocaPar(k - 1, k);
+    // 6b) τε... καί: um "e" só
+    for (k = 0; k < n; k++) {
+      if (lema[k] !== "τε") continue;
+      for (j = k + 1; j < Math.min(k + 9, n); j++) {
+        if (/[.,;:·!?;\n]/.test(texto.slice(novas[j - 1][1], novas[j][0]))) break;
+        if (lema[j] === "καί") { troca(k, ""); break; }
+      }
+    }
+    // 7) δέ, γάρ, οὖν no começo da oração; depois de artigo, também μέν e δή
+    // (ὁ μὲν οὖν πρεσβύτερος -> por um lado então o mais velho)
+    for (var s0 = 0; s0 < n - 1; s0++) {
+      if (s0 > 0 && !/[.,;:·!?;\n]/.test(texto.slice(novas[s0 - 1][1], novas[s0][0]))) continue;
+      var mover = POSPOSITIVAS.concat(inf[s0].tipo === "artigo" ? ["μέν", "δή"] : []);
+      j = s0 + 1;
+      while (j < n && mover.indexOf(lema[j]) >= 0 && colados(j - 1, j)) j++;
+      if (j > s0 + 1) {
+        var pares = novas.slice(s0, j).map(function (u) { return [u[2], u[3]]; });
+        pares = pares.slice(1).concat(pares.slice(0, 1));
+        for (var x = s0; x < j; x++) novas[x] = [novas[x][0], novas[x][1], pares[x - s0][0], pares[x - s0][1]];
+      }
     }
     return novas;
   }
@@ -4093,9 +4450,37 @@
         busca = ELISOES[palavra.toLowerCase()];
         fim += 1;
       }
-      var v = dic ? dic.glosar(busca) : null;
+      var formaM = palavra;
+      var bj = buscaJonica(dic, busca, morf && unidades.length > 0 &&
+                           (infos.get(unidades[unidades.length - 1][0]) || {}).tipo === "artigo");
+      busca = bj[0];
+      var v = bj[1];
+      if (busca !== palavra && ELISAO_MARCAS.indexOf(prox) < 0) formaM = busca;
+      v = corrigirVerbete(dic, busca, v);
+      var aFem = null;  // análise imposta pelo contexto
+      if (v && dic.flexoes && genitivoJonico(palavra, busca))
+        aFem = escolherAnalise(dic.analisesForma(busca, v).filter(function (x) { return tem(x, "genitive"); }),
+                               busca, v.lema);
+      var vMai = morf ? maiuscula(dic, palavra, v, texto.slice(0, ini)) : null;
+      if (vMai) {  // Φοίνικας: fenícios (a análise vem da forma de φοῖνιξ)
+        if (dic.flexoes) aFem = escolherAnalise(dic.analisesForma(busca, v), busca, v.lema);
+        v = vMai;
+      }
+      if (v && morf && L.codigo === "pt" && v.lema === "αὐτός")
+        v = autosPt(v, palavra, texto.slice(0, ini), infos, unidades);
+      if (v && morf && has(FEMININO_COMUM, v.lema) && artigoFeminino(infos, unidades)) {
+        var fem = dic._porLema.get(FEMININO_COMUM[v.lema]);
+        if (fem) {
+          if (dic.flexoes) aFem = escolherAnalise(dic.analisesForma(busca, v), busca, v.lema);
+          v = Object.assign({}, v, { significados: fem.significados });
+        }
+      }
       if (!v && morf && dic.flexoes) {
         var pm = participioMorf(dic, palavra);
+        if (!pm[0]) pm = infinitivoMorf(dic, palavra);
+        if (!pm[0]) pm = compostoMorf(dic, palavra);
+        var fsJ = [palavra].concat(atico(palavra));
+        for (var q = 0; q < fsJ.length && !pm[0]; q++) pm = lemaProvavelMorf(dic, fsJ[q]);
         if (pm[0]) {
           r = glosaMorf(L, dic, palavra, pm[0], regente, pm[1], aposArtigo(infos, unidades), null, tr, td);
           regente = r[1]; infos.set(ini, r[2]);
@@ -4110,14 +4495,19 @@
         return;
       }
       if (morf) {
-        r = glosaMorf(L, dic, palavra, v, regente, null, aposArtigo(infos, unidades),
+        var antesRegente = regente;
+        r = glosaMorf(L, dic, formaM, v, regente, aFem, aposArtigo(infos, unidades),
                       conjuncaoAntes(texto, unidades, ini), tr, td);
+        if (antesRegente === null && genitivoJonico(palavra, busca)) {
+          r[0] = tr(MODELO_CASO.genitive).split("{}").join(r[0]);  // ἱστορίης: de investigação
+          r[2].caso = "genitive";
+        }
         infos.set(ini, r[2]);
-      } else r = glosaFlexionada(dic, palavra, v, regente, tr, td);
+      } else r = glosaFlexionada(dic, formaM, v, regente, tr, td);
       regente = r[1];
       unidades.push([ini, fim, r[0], { grego: palavra, verbete: v, expressao: null }]);
     });
-    if (morf) unidades = concordar(L, texto, unidades, infos);
+    if (morf) unidades = concordar(L, texto, unidades, infos, tr);
     unidades.sort(function (a, b) { return a[0] - b[0]; });
     var seg = [], pos = 0;
     unidades.forEach(function (u) {
@@ -4148,8 +4538,13 @@
       if (!s[1] || !s[1].verbete) return;
       var prox = null;
       if (i + 2 < seg.length && seg[i + 1][1] === null && seg[i + 1][0] === " " && seg[i + 2][1]) prox = seg[i + 2][0];
-      var lemaS = s[1].verbete.lema;
-      if ((lemaS === "ὁ" || lemaS === "αὐτός") && i >= 2 && seg[i - 1][1] === null && seg[i - 1][0] === " " &&
+      var lemaS = s[1].verbete.lema, ehDem = DEMONSTRATIVOS_GR.indexOf(lemaS) >= 0;
+      if ((idioma || "pt") === "pt" && ehDem)
+        for (var q = 0; q < pronomes.length; q++)
+          if (s[0] === pronomes[q][0] || s[0].indexOf(pronomes[q][0] + " ") === 0) {
+            s[0] = pronomes[q][1] + s[0].slice(pronomes[q][0].length); break;  // "de este" -> "deste"
+          }
+      if ((lemaS === "ὁ" || lemaS === "αὐτός" || ehDem) && i >= 2 && seg[i - 1][1] === null && seg[i - 1][0] === " " &&
           seg[i - 2][1] && seg[i - 2][0]) {
         var t2 = seg[i - 2][0], ke = t2.lastIndexOf(" ");
         var antesP = ke >= 0 ? t2.slice(0, ke) : "", ultima = ke >= 0 ? t2.slice(ke + 1) : t2;
@@ -4184,6 +4579,730 @@
   }
 
   // ------------------------------------------------------------ quadro
+  // ==== Análise gramatical (igual a analise_gramatical em ploion.py) ====
+  var CLASSES_GRAM = PYM.CLASSES_GRAM, ROTULO_CLASSE_GRAM = PYM.ROTULO_CLASSE_GRAM, CORES_GRAM = PYM.CORES_GRAM;
+  var ABREV_CASO = PYM.ABREV_CASO, ABREV_PESSOA = PYM.ABREV_PESSOA, CAMPOS_LEITURA = PYM.CAMPOS_LEITURA;
+  var TOKENS_CAMPO = PYM._TOKENS_CAMPO, TEMPO_EN = PYM._TEMPO_EN, DIALETOS_FLEXAO = PYM.DIALETOS_FLEXAO;
+  var PREP_CASOS = PYM.PREP_CASOS, ARTIGO_LEITURAS = PYM.ARTIGO_LEITURAS, RELATIVO_LEITURAS = PYM.RELATIVO_LEITURAS;
+  var GENERO_ARTIGO = PYM._GENERO_ARTIGO, POSPOSITIVAS_GR = PYM.POSPOSITIVAS_GR, PREVERBIOS_GR = PYM.PREVERBIOS_GR;
+  var PRONOMES_FIXOS = PYM.PRONOMES_FIXOS, NAO_COMPOSTOS = PYM.NAO_COMPOSTOS, FIM_PARTICIPIO = PYM._FIM_PARTICIPIO, FIM_NOME = PYM._FIM_NOME;
+  var CLASSE_DO_DIC = PYM._CLASSE_DO_DIC, COLS_GENERO = PYM._COLS_GENERO, LINHAS_CASOS = PYM._LINHAS_CASOS;
+  var VOGAIS_LISTA = ["α", "ε", "η", "ι", "ο", "υ", "ω"];
+  function emLista(x, l) { return l.indexOf(x) >= 0; }
+  function grSimplesIota(s, troca) {
+    return s.toLowerCase().normalize("NFD").replace(/ͅ/g, troca).replace(/\p{Mn}/gu, "").replace(/ς/g, "σ");
+  }
+  function ehVogalGr(c) { return emLista(c, VOGAIS_LISTA); }
+  function chaveL(l) { return l.map(function (x) { return x === null ? "" : x; }).join("|"); }
+  function classeGramatical(v, leituras, td) {
+    td = td || idem;
+    if (!v) return "outra";
+    var c = v.classe || "", i;
+    for (i = 0; i < CLASSE_DO_DIC.length; i++)
+      if (c === CLASSE_DO_DIC[i][0] || c === td(CLASSE_DO_DIC[i][0])) return CLASSE_DO_DIC[i][1];
+    var gram = v.gram || "";
+    if (ARTIGO_NA_GRAM.test(gram)) return "substantivo";
+    if (/-[οόέ]ν(?=$|[\s,;.)])|-[έε]ς(?=$|[\s,;.)])/.test(gram)) return "adjetivo";
+    leituras = leituras || [];
+    if (leituras.some(function (l) { return l[5]; })) return "verbo";
+    if (leituras.some(function (l) { return l[3] && l[4]; })) return "adjetivo";
+    if (leituras.some(function (l) { return l[3]; })) return "substantivo";
+    return "outra";
+  }
+  function leiturasDe(tokens) {
+    var t = new Set(tokens);
+    function vals(campo) {
+      var r = TOKENS_CAMPO[campo].filter(function (x) { return t.has(x); });
+      return r.length ? r : [null];
+    }
+    var voz;
+    if (t.has("mediopassive") || (t.has("middle") && t.has("passive"))) voz = "mediopassive";
+    else voz = ["active", "middle", "passive"].filter(function (x) { return t.has(x); })[0] || null;
+    var tempo = vals("tempo")[0], modo = vals("modo")[0], out = [];
+    var pessoas = vals("pessoa"), numeros = vals("numero"), pares = [];
+    if (modo === "infinitive" || modo === "participle") {
+      pessoas = [null];
+      if (modo === "infinitive") return [[tempo, modo, voz, null, null, null, null]];
+    }
+    if (pessoas.length > 1 && pessoas.length === numeros.length)
+      pessoas.forEach(function (p, i) { pares.push([p, numeros[i]]); });
+    else pessoas.forEach(function (p) { numeros.forEach(function (n) { pares.push([p, n]); }); });
+    vals("caso").forEach(function (c) { vals("genero").forEach(function (g) {
+      pares.forEach(function (pn) { out.push([tempo, modo, voz, c, g, pn[0], pn[1]]); });
+    }); });
+    return out;
+  }
+  function ordemLeitura(l) {
+    return l.map(function (x, i) {
+      var k = TOKENS_CAMPO[CAMPOS_LEITURA[i]].indexOf(x);
+      return k >= 0 ? k : 99;
+    });
+  }
+  function cmpArr(a, b) {
+    for (var i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+    return a.length - b.length;
+  }
+  function unicasLeituras(ls) {
+    var vistos = new Set(), out = [];
+    ls.forEach(function (l) { var k = chaveL(l); if (!vistos.has(k)) { vistos.add(k); out.push(l); } });
+    return out;
+  }
+  function podarLeituras(ls) {
+    var u = unicasLeituras(ls);
+    function contida(a, b) {
+      if (chaveL(a) === chaveL(b)) return false;
+      for (var i = 0; i < a.length; i++) if (!(a[i] === null || a[i] === b[i])) return false;
+      return true;
+    }
+    return u.filter(function (a) { return !u.some(function (b) { return contida(a, b); }); })
+      .map(function (l, i) { return [l, i]; })
+      .sort(function (x, y) { return cmpArr(ordemLeitura(x[0]), ordemLeitura(y[0])) || x[1] - y[1]; })
+      .map(function (x) { return x[0]; });
+  }
+  function textoLeitura(l) { return l.filter(function (x) { return x; }).join(" "); }
+  function generosLexicais(v) {
+    var gram = v.gram || "", re = /(?:^|[\s,;(])(ὁ|ἡ|τό|οἱ|αἱ|τά)(?=$|[\s,;)])/g, m, out = [];
+    while ((m = re.exec(gram)) !== null) {
+      var g = GENERO_ARTIGO[m[1]];
+      if (out.indexOf(g) < 0) out.push(g);
+    }
+    return out;
+  }
+  function tempoNominal(forma, lema, modo) {
+    var f = grSimples(forma), l = grSimples(lema), raiz = grRaizLema(l);
+    if (/θησ(ομεν|εσθαι)/.test(f)) return "future";
+    if (/θ(εισ|εντ|ηναι)/.test(f)) return "aorist";
+    if (/κ(ωσ|οτ|υι|εναι)/.test(f) && !l.endsWith("κω")) return "perfect";
+    if (raiz && f.startsWith(raiz)) {
+      var resto = f.slice(raiz.length);
+      if (["σ", "ξ", "ψ"].indexOf(resto.slice(0, 1)) >= 0 && !/[σξψ]$/.test(raiz))
+        return resto.slice(1, 2) === "α" ? "aorist" : "future";
+      return "present";
+    }
+    if (grReduplicacao(f, l)) return "perfect";
+    if (/[σξψ]α(σ|ντ|σα|μεν|ι$|σθαι)/.test(f)) return "aorist";
+    if (/[σξψ](ων$|οντ|ουσ|ομεν|ειν$|εσθαι)/.test(f)) return "future";
+    return null;
+  }
+  function leiturasParticipio(palavra) {
+    var s = grSimplesIota(palavra, "ι");
+    for (var i = 0; i < FIM_PARTICIPIO.length; i++) {
+      var fim = FIM_PARTICIPIO[i][0];
+      if (s.endsWith(fim) && s.length > fim.length + 1) return FIM_PARTICIPIO[i].slice(1);
+    }
+    return [];
+  }
+  function leiturasTerminacao(palavra, lema) {
+    var f = grSimplesIota(palavra, "!"), l = grSimples(lema);
+    if (f.replace(/!/g, "") === l) return [];
+    for (var i = 0; i < FIM_NOME.length; i++) {
+      var fim = FIM_NOME[i][0];
+      if (f.endsWith(fim) && f.length > fim.length + 1 && !l.endsWith(fim.replace(/!/g, "")))
+        return FIM_NOME[i].slice(1);
+    }
+    return [];
+  }
+  function leiturasAnalises(dic, palavra, v) {
+    var as = semDuais(dic && dic.flexoes ? dic.analisesForma(palavra, v) : [])
+      .filter(function (a) { return !tem(a, "comparative") && !tem(a, "superlative"); });
+    var semDial = as.filter(function (a) { return !DIALETOS_FLEXAO.some(function (d) { return tem(a, d); }); });
+    var out = [], lista = semDial.length ? semDial : as;
+    var ehTempo = function (t) { return GR_TEMPOS.some(function (x) { return x[0] === t; }); };
+    var soTempo = lista.filter(function (a) { return a.length && a.every(ehTempo); });
+    if (soTempo.length && soTempo.length < lista.length)  // γενέσθαι: o tempo solto vai para as outras
+      lista = lista.filter(function (a) { return soTempo.indexOf(a) < 0 && !soTempo.some(function (b) { return chaveL(b) === chaveL(a); }); })
+        .map(function (a) { return a.some(ehTempo) ? a : soTempo[0].slice(0, 1).concat(a); });
+    lista.forEach(function (a) { out.push.apply(out, leiturasDe(a)); });
+    return out;
+  }
+  function leiturasPalavra(dic, palavra, v, classe, td) {
+    td = td || idem;
+    var ls, i;
+    if (classe === "artigo") {
+      ls = ARTIGO_LEITURAS[chaveFlexao(palavra)] || [];
+      return [ls.map(function (x) { return [null, null, null, x[0], x[1], null, x[2]]; }), false];
+    }
+    if (has(PRONOMES_FIXOS, v.lema)) {
+      var fx = PRONOMES_FIXOS[v.lema][chaveFlexao(palavra)];
+      if (fx && fx.length) return [fx.map(function (x) { return [null, null, null, x[0], x[1], null, x[2]]; }), false];
+    }
+    var leituras = leiturasAnalises(dic, palavra, v);
+    var igualLema = grSimples(palavra) === grSimples(v.lema || "");
+    if (PYM.REFLEXIVOS_GEN.indexOf(v.lema) >= 0 && igualLema)
+      return [[[null, null, null, "genitive", "masculine", null, "singular"],
+               [null, null, null, "genitive", "feminine", null, "singular"]], false];
+    if (classe === "verbo") {
+      var novas = [];
+      leituras.forEach(function (l) {
+        var tempo = l[0], modo = l[1];
+        if (tempo === null && modo === "indicative") {
+          tempo = TEMPO_EN[tempoVerbo(dic, palavra, v.lema)] || null;
+          if (leituras.some(function (x) { return x[0] && x[1] === modo && x[5] === l[5] && x[6] === l[6]; })) return;
+        }
+        if (tempo === null && (modo === "participle" || modo === "infinitive")) tempo = tempoNominal(palavra, v.lema, modo);
+        if (modo === "participle" && l[3] === null) {
+          var ps = leiturasParticipio(palavra).filter(function (p) { return l[4] === null || l[4] === p[1]; });
+          if (ps.length) {
+            ps.forEach(function (p) { novas.push([tempo, modo, l[2], p[0], p[1], null, p[2]]); });
+            return;
+          }
+        }
+        novas.push([tempo, modo].concat(l.slice(2)));
+      });
+      leituras = novas;
+      if (!leituras.length && igualLema) {
+        var voz = /(μαι|μην)$/.test(v.lema) ? "mediopassive" : "active";
+        leituras = [["present", "indicative", voz, null, null, "first-person", "singular"]];
+      }
+      return [podarLeituras(leituras), false];
+    }
+    if (classe === "substantivo" || classe === "adjetivo" || classe === "pronome") {
+      var generos = classe === "substantivo" ? generosLexicais(v) : [];
+      if (!leituras.length && igualLema) {
+        var gs = generos.length ? generos : (classe === "adjetivo" ? ["masculine"] : [null]);
+        var n = classe === "pronome" ? null : "singular";
+        leituras = gs.map(function (x) { return [null, null, null, "nominative", x, null, n]; });
+      }
+      var indecl = !leituras.length && (v.gram || "").indexOf("indecl") >= 0;
+      var term = false;
+      if (!leituras.length && !indecl && classe !== "pronome") {
+        leituras = leiturasTerminacao(palavra, v.lema).map(function (x) { return [null, null, null, x[0], x[1], null, x[2]]; });
+        var cl = v.classe || "";
+        if ((cl === "nome próprio" || cl === td("nome próprio")) && !/(οἱ|αἱ|τά)$/.test(v.gram || "") &&
+            leituras.some(function (l) { return l[6] === "singular"; }))
+          leituras = leituras.filter(function (l) { return l[6] === "singular"; });
+        if (leituras.length) term = true;
+      }
+      if (generos.length) {
+        var exp = [];
+        leituras.forEach(function (l) {
+          (l[4] ? [l[4]] : generos).forEach(function (x) { exp.push(l.slice(0, 4).concat([x], l.slice(5))); });
+        });
+        leituras = unicasLeituras(exp);
+      }
+      var neutros = [];
+      leituras.forEach(function (l) {
+        if (l[4] === "neuter" && (l[3] === "nominative" || l[3] === "accusative"))
+          ["nominative", "accusative"].forEach(function (c) { neutros.push(l.slice(0, 3).concat([c], l.slice(4))); });
+      });
+      leituras = unicasLeituras(leituras.concat(neutros));
+      return [term ? leituras : podarLeituras(leituras), indecl, term];
+    }
+    return [[], false];
+  }
+  function preverbio(dic, lema, td) {
+    if (!dic || NAO_COMPOSTOS.has(lema)) return null;
+    if (!dic._raizesVerbais) {
+      var raizes = new Map();
+      dic.verbetes.forEach(function (v) {
+        if (classeGramatical(v, null, td) === "verbo" && ordemFonte(v) <= 1) {
+          var k = grSimples(v.lema);
+          if (!raizes.has(k)) raizes.set(k, v);
+        }
+      });
+      dic._raizesVerbais = raizes;
+    }
+    var l = grSimples(lema), cands = [];
+    PREVERBIOS_GR.forEach(function (p) {
+      [p[1]].concat(p[2], p[3]).forEach(function (vr) { cands.push([p[0], p[1], vr, p[2].indexOf(vr) >= 0]); });
+    });
+    cands.sort(function (a, b) { return b[2].length - a[2].length || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0); });
+    for (var i = 0; i < cands.length; i++) {
+      var prep = cands[i][0], cheia = cands[i][1], vr = cands[i][2], elidida = cands[i][3];
+      if (!l.startsWith(vr) || l.length - vr.length < 3) continue;
+      var resto = l.slice(vr.length);
+      if (elidida && !ehVogalGr(resto[0])) continue;
+      if (vr === cheia && ehVogalGr(vr[vr.length - 1]) && ehVogalGr(resto[0]) &&
+          ["περί", "πρό", "ἀμφί"].indexOf(prep) < 0) continue;
+      var raiz = dic._raizesVerbais.get(resto);
+      if (!raiz && resto.endsWith("ομαι")) raiz = dic._raizesVerbais.get(resto.slice(0, -4) + "ω");  // ἐπιλανθάνομαι
+      if (raiz && raiz.lema !== lema) return [prep, vr, raiz];
+    }
+    return null;
+  }
+  function variantesPrefixo(prep) {
+    for (var i = 0; i < PREVERBIOS_GR.length; i++) {
+      var p = PREVERBIOS_GR[i];
+      if (p[0] === prep)
+        return [p[1]].concat(p[2], p[3]).sort(function (a, b) { return b.length - a.length || (a < b ? -1 : a > b ? 1 : 0); });
+    }
+    return [];
+  }
+  function aumentoRaiz(f, l) {
+    return f.length > 2 && f[0] === "ε" && !ehVogalGr(l.slice(0, 1)) && l.slice(0, 1) !== "" &&
+      f.slice(1, 2) === l.slice(0, 1) && grAumento(f, l) < 0;
+  }
+  function tempoVerbo(dic, palavra, lema) {
+    var f = grSimples(palavra), l = grSimples(lema), comp = preverbio(dic, lema, dic ? dic._td : null);
+    if (comp) {
+      var vr = f.startsWith(comp[1]) ? comp[1] :
+        (variantesPrefixo(comp[0]).filter(function (x) { return f.startsWith(x); })[0] || null);
+      if (vr && f.length > vr.length) { f = f.slice(vr.length); l = l.slice(comp[1].length); }
+    }
+    var t = tempoGrego(f, l);
+    if ((t === "pres" || t === "fut" || t === "perf") && aumentoRaiz(f, l)) return "aor";
+    return t;
+  }
+  function aumentoSpan(f, l) {
+    var p = grAumento(f, l);
+    if (p < 0) return aumentoRaiz(f, l) ? [0, 1] : null;
+    var k = 0;
+    while (k < Math.min(f.length, l.length) && f[k] === l[k]) k++;
+    return [k, p];
+  }
+  function partesVerbo(dic, palavra, v, leituras) {
+    var chars = Array.from(palavra), f = "", mapa = [];
+    chars.forEach(function (c, i) { var s = grSimples(c); for (var j = 0; j < s.length; j++) { mapa.push(i); f += s[j]; } });
+    var comp = preverbio(dic, v.lema, dic ? dic._td : null), l = grSimples(v.lema), iniPref = 0, prep = null, raiz = null;
+    if (comp) {
+      prep = comp[0]; raiz = comp[2];
+      var varLema = comp[1];
+      var vr = f.startsWith(varLema) ? varLema :
+        (variantesPrefixo(prep).filter(function (x) { return f.startsWith(x); })[0] || null);
+      if (vr && f.length > vr.length) { iniPref = vr.length; l = l.slice(varLema.length); }
+      else { prep = null; raiz = null; }
+    }
+    var passado = leituras.some(function (x) { return x[1] === "indicative" && ["imperfect", "aorist", "pluperfect"].indexOf(x[0]) >= 0; });
+    if (!leituras.length) passado = ["impf", "aor", "mqp"].indexOf(tempoVerbo(dic, palavra, v.lema)) >= 0;
+    var aum = passado ? aumentoSpan(f.slice(iniPref), l) : null;
+    var cortes = iniPref ? [[0, iniPref, "prefixo"]] : [], tipo = null;
+    if (aum && aum[1] > aum[0]) {
+      var a0 = aum[0] + iniPref, a1 = aum[1] + iniPref;
+      if (a0 > iniPref) cortes.push([iniPref, a0, ""]);
+      cortes.push([a0, a1, "aumento"]);
+      tipo = f.slice(a0, a1) === "ε" && !ehVogalGr(l.slice(aum[0], aum[0] + 1)) ? "silabico" : "temporal";
+      iniPref = a1;
+    }
+    cortes.push([iniPref, f.length, ""]);
+    function pos(k) { return k < mapa.length ? mapa[k] : chars.length; }
+    var partes = [];
+    cortes.forEach(function (c) {
+      var txt = chars.slice(pos(c[0]), c[1] < f.length ? pos(c[1]) : chars.length).join("");
+      if (txt) partes.push([txt, c[2]]);
+    });
+    return [partes, prep, raiz ? raiz.lema : null, tipo];
+  }
+  function concordam(a, b) {
+    return a[3] !== null && a[3] === b[3] && (a[6] === null || b[6] === null || a[6] === b[6]) &&
+      (a[4] === null || b[4] === null || a[4] === b[4]);
+  }
+  function restringir(item, filtro, contexto) {
+    var novas = item._l.filter(filtro);
+    if (novas.length && novas.length < item._l.length) {
+      item._outras.push.apply(item._outras, item._l.filter(function (l) { return !filtro(l); }));
+      item._l = novas;
+      if (!item.contexto.some(function (c) { return c[0] === contexto[0] && c[1] === contexto[1]; })) item.contexto.push(contexto);
+      return true;
+    }
+    return novas.length > 0;
+  }
+  function nominal(item) {
+    return ["artigo", "substantivo", "adjetivo", "pronome"].indexOf(item.classe) >= 0 ||
+      item._l.some(function (l) { return l[1] === "participle"; });
+  }
+  function analiseGramatical(texto, dic, td) {
+    td = td || idem;
+    if (dic) dic._td = td;
+    var itens = [];
+    palavrasComPosicao(texto).forEach(function (p) {
+      var ini = p[0], fim = p[1], palavra = p[2], busca = palavra;
+      if (ELISAO_MARCAS.indexOf(texto.slice(fim, fim + 1)) >= 0 && has(ELISOES, palavra.toLowerCase())) {
+        busca = ELISOES[palavra.toLowerCase()];
+        fim += 1;
+      }
+      var aposArtA = itens.length > 0 && itens[itens.length - 1].classe === "artigo" &&
+        !texto.slice(itens[itens.length - 1].fim, ini).trim();
+      var bj = buscaJonica(dic, busca, aposArtA);  // jônico: ἱστορίης -> ἱστορίας; τοῖσι -> τοῖς
+      busca = bj[0];
+      var v = bj[1], genJonico = genitivoJonico(palavra, busca);
+      v = corrigirVerbete(dic, busca, v);
+      var vLei = v, vMaiA = maiuscula(dic, palavra, v, texto.slice(0, ini));
+      if (vMaiA) v = vMaiA;
+      var classe = classeGramatical(v, null, td), chave = chaveFlexao(busca);
+      var relativo = has(RELATIVO_LEITURAS, chave) && !has(ARTIGO_LEITURAS, chave) &&
+        (!v || v.lema === "ὅς" || classe === "artigo" || classe === "pronome");
+      if (relativo) {
+        v = (dic ? dic._porLema.get("ὅς") : null) || v;
+        classe = "pronome";
+      }
+      var r = v ? leiturasPalavra(dic, busca, vLei, classe, td) : [[], false];
+      var leituras = r[0], indecl = r[1], term = !!r[2];
+      if (relativo) {
+        leituras = RELATIVO_LEITURAS[chave].map(function (x) { return [null, null, null, x[0], x[1], null, x[2]]; });
+        term = false;
+      }
+      if (!v && ehMaiusculaInicial(palavra)) {
+        classe = "substantivo";
+        var lsT = leiturasTerminacao(busca, "");
+        if (lsT.length === 1 && /(ου|ωι|ηι|αι|οισ|αισ)$/.test(grSimplesIota(busca, "ι")) &&
+            (lsT[0][0] === "genitive" || lsT[0][0] === "dative")) {
+          leituras = lsT.map(function (x) { return [null, null, null, x[0], x[1], null, x[2]]; });
+          term = true;
+        }
+      }
+      if (!v && dic && dic.flexoes) {
+        var pm = participioMorf(dic, busca);
+        if (pm[0]) {
+          v = pm[0]; var ap = pm[1];
+          classe = "verbo";
+          var voz = ap.voz === "passiva" ? "passive" : ap.voz === "media" ? "middle" : "active";
+          var ps = leiturasParticipio(busca);
+          if (!ps.length) ps = [[ap.caso === undefined ? null : ap.caso, null, ap.plural ? "plural" : "singular"]];
+          var tempoP = TEMPO_EN[ap.tempo] || tempoNominal(busca, v.lema, "participle");
+          leituras = podarLeituras(ps.map(function (x) {
+            return [tempoP, "participle", voz, x[0], x[1], null, x[2]];
+          }));
+          term = false;
+        } else {
+          var pi = infinitivoMorf(dic, busca);
+          if (pi[0]) {
+            v = pi[0]; classe = "verbo";
+            var vozI = pi[1].voz === "passiva" ? "passive" : pi[1].voz === "media" ? "middle" : "active";
+            leituras = [[TEMPO_EN[pi[1].tempo] || null, "infinitive", vozI, null, null, null, null]];
+            term = false;
+          }
+        }
+        if (!v) {  // composto que o banco não traz: ἐπελαθόμην (ἐπιλανθάνομαι)
+          var cd = compostoDesconhecido(dic, busca);
+          if (cd[0]) {
+            v = cd[0]; classe = "verbo";
+            leituras = leiturasPalavra(dic, cd[1], cd[3], "verbo", td)[0];
+            term = false;
+          }
+        }
+        var fsL = [busca].concat(atico(busca));
+        for (var q = 0; q < fsL.length && !v; q++) {  // o lema pela terminação: ἐξίτηλα (ἐξίτηλος)
+          var lp = lemaProvavel(dic, fsL[q], td);
+          if (lp[0]) {
+            v = lp[0]; classe = classeGramatical(v, null, td);
+            leituras = podarLeituras(lp[1].map(function (x) { return [null, null, null, x[0], x[1], null, x[2]]; }));
+            term = false;
+          }
+        }
+      }
+      if (v && !leituras.length && classe === "substantivo") {
+        var casoNp = casoNomeProprio(busca, v, td);  // Παρυσάτιδος: genitivo
+        if (casoNp) leituras = [[null, null, null, casoNp, null, null, "singular"]];
+      }
+      if (genJonico) {  // ἱστορίης: só genitivo singular
+        var soG = leituras.filter(function (l) { return l[3] === "genitive"; });
+        if (soG.length) leituras = soG;
+      }
+      if (v && classe === "outra") {
+        classe = classeGramatical(v, leiturasAnalises(dic, busca, v), td);
+        if (classe !== "outra") { r = leiturasPalavra(dic, busca, v, classe, td); leituras = r[0]; indecl = r[1]; term = !!r[2]; }
+      }
+      var contexto = [];
+      if (term) { leituras = podarLeituras(leituras); contexto = [["terminacao", palavra]]; }
+      var item = { ini: ini, fim: fim, palavra: palavra, lema: v ? v.lema : null, classe: classe, _l: leituras,
+                   _outras: [], contexto: contexto, partes: [[palavra, ""]], prefixo: null, raiz: null,
+                   aumento: null, indecl: indecl, _v: v };
+      if (classe === "verbo") {
+        var pv = partesVerbo(dic, palavra, v, leituras);
+        item.partes = pv[0]; item.prefixo = pv[1]; item.raiz = pv[2]; item.aumento = pv[3];
+      }
+      itens.push(item);
+    });
+    function fronteira(i, j) { return texto.slice(itens[i].fim, itens[j].ini).trim() !== ""; }
+    function pospositiva(it) { return POSPOSITIVAS_GR.indexOf(it.lema) >= 0; }
+    var n = itens.length;
+    itens.forEach(function (it, i) {
+      var casos = it.classe === "preposicao" ? (PREP_CASOS[it.lema] || null) : null;
+      if (it.lema === "ὦ") casos = ["vocative"];
+      if (!casos || !casos.length) return;
+      var vocativo = it.lema === "ὦ";
+      var motivo = vocativo ? ["vocativo", it.palavra] : ["prep", it.palavra];
+      for (var j = i + 1; j < n && !fronteira(j - 1, j); j++) {
+        var w = itens[j];
+        if (pospositiva(w)) continue;
+        if (!nominal(w)) break;
+        restringir(w, function (l) { return casos.indexOf(l[3]) >= 0; }, motivo);
+        var dePassagem = !w._l.length || (w._l.every(function (l) { return l[3] === "genitive"; }) &&
+                                          casos.indexOf("genitive") < 0);
+        if ((w.classe === "substantivo" || w.classe === "pronome") && !vocativo && !dePassagem) break;
+      }
+    });
+    itens.forEach(function (art, i) {
+      if (art.classe !== "artigo" || !art._l.length) return;
+      for (var j = i + 1; j < n && !fronteira(j - 1, j); j++) {
+        var w = itens[j];
+        if (pospositiva(w)) continue;
+        if (w.classe === "artigo") break;
+        if (w.classe === "verbo" && w._l.some(function (l) { return l[1] === "infinitive"; })) {
+          restringir(art, function (l) { return l[4] === "neuter" && l[6] === "singular"; }, ["infinitivo", w.palavra]);
+          break;
+        }
+        if (!nominal(w)) break;
+        if (w.classe === "substantivo" && !w._l.length && !w._v) {
+          var semN = art._l.filter(function (a) { return a[4] !== "neuter"; });
+          w._l = semN.length ? semN : art._l.slice();
+          w.contexto.push(["artigo", art.palavra]);
+          break;
+        }
+        if (!w._l.some(function (l) { return art._l.some(function (a) { return concordam(l, a); }); })) break;
+        var la = art._l.slice();
+        restringir(w, function (l) { return la.some(function (a) { return concordam(l, a); }); }, ["artigo", art.palavra]);
+        var lw = w._l.slice();
+        restringir(art, function (a) { return lw.some(function (l) { return concordam(l, a); }); }, ["concorda", w.palavra]);
+        if (w.classe === "substantivo" || w.classe === "pronome") break;
+      }
+    });
+    return itens.map(function (it) {
+      var ls = it._l, casos = new Set(ls.filter(function (l) { return l[3]; }).map(function (l) { return l[3]; }));
+      if (casos.has("vocative") && casos.size > 1 && !it.contexto.some(function (c) { return c[0] === "vocativo"; })) {
+        it._outras.push.apply(it._outras, ls.filter(function (l) { return l[3] === "vocative"; }));
+        ls = it._l = ls.filter(function (l) { return l[3] !== "vocative"; });
+      }
+      var etiqueta = [];
+      if (it.indecl) etiqueta = ["indecl"];
+      else if (it.classe === "preposicao" && has(PREP_CASOS, it.lema))
+        etiqueta = PREP_CASOS[it.lema].map(function (c) { return "+" + c; });
+      else if (ls.some(function (l) { return l[3]; }))
+        etiqueta = CASOS_GLOSA.filter(function (c) { return ls.some(function (l) { return l[3] === c; }); });
+      else if (ls.some(function (l) { return l[5]; }))
+        ls.forEach(function (l) {
+          if (l[5] && (l[6] === "singular" || l[6] === "plural")) {
+            var cod = String(TOKENS_CAMPO.pessoa.indexOf(l[5]) + 1) + l[6][0];
+            if (etiqueta.indexOf(cod) < 0) etiqueta.push(cod);
+          }
+        });
+      else if (ls.some(function (l) { return l[1] === "infinitive"; })) etiqueta = ["inf"];
+      else if (ls.some(function (l) { return l[1] === "participle"; })) etiqueta = ["part"];
+      var lsK = new Set(ls.map(chaveL));
+      return { ini: it.ini, fim: it.fim, palavra: it.palavra, lema: it.lema, classe: it.classe,
+               leituras: ls.map(textoLeitura),
+               outras: podarLeituras(it._outras).filter(function (l) { return !lsK.has(chaveL(l)); }).map(textoLeitura),
+               contexto: it.contexto, partes: it.partes, prefixo: it.prefixo, raiz: it.raiz,
+               aumento: it.aumento, etiqueta: etiqueta, verbete: it._v };
+    });
+  }
+  function textoEtiqueta(etiqueta, tr) {
+    tr = tr || idem;
+    if (etiqueta.length && etiqueta.every(function (c) { return c[0] === "+"; }))
+      return "+ " + etiqueta.map(function (c) { return tr(ABREV_CASO[c.slice(1)]); }).join("/");
+    return etiqueta.map(function (c) { return has(ABREV_CASO, c) ? tr(ABREV_CASO[c]) : tr(ABREV_PESSOA[c] || c); }).join("/");
+  }
+  function fmtN(s, d) { return s.replace(/\{(\w+)\}/g, function (m, k) { return has(d, k) ? d[k] : m; }); }
+  function explicarAnalise(it, tr) {
+    tr = tr || idem;
+    var linhas = [];
+    function casosTxt(cs) { return cs.map(function (c) { return tr(ROTULO_FLEXAO[c]); }).join(", "); }
+    if (it.prefixo) {
+      var pre = (it.partes.filter(function (p) { return p[1] === "prefixo"; })[0] || [""])[0];
+      linhas.push(fmtN(tr("Prefixo {pre}-: é a preposição {prep} unida ao verbo {raiz}."), { pre: pre, prep: it.prefixo, raiz: it.raiz || "" }));
+    }
+    if (it.aumento) {
+      var aum = (it.partes.filter(function (p) { return p[1] === "aumento"; })[0] || [""])[0];
+      linhas.push(fmtN(it.aumento === "silabico" ?
+        tr("Aumento silábico {a}: marca o passado no indicativo (imperfeito, aoristo, mais-que-perfeito).") :
+        tr("Aumento temporal {a}: a vogal inicial fica longa para marcar o passado no indicativo."), { a: aum }));
+    }
+    if (it.classe === "preposicao" && has(PREP_CASOS, it.lema))
+      linhas.push(fmtN(tr("Preposição: rege {casos}."), { casos: casosTxt(PREP_CASOS[it.lema]) }));
+    if (POSPOSITIVAS_GR.indexOf(it.lema) >= 0) linhas.push(tr("Pospositiva: nunca abre a frase; vem depois da primeira palavra."));
+    if (!it.verbete && it.classe === "substantivo") linhas.push(tr("Provável nome próprio (começa com maiúscula)."));
+    (it.contexto || []).forEach(function (c) {
+      var m = c[0], w = c[1];
+      if (m === "prep") linhas.push(fmtN(tr("Caso definido pela preposição {p}."), { p: w }));
+      else if (m === "artigo") linhas.push(fmtN(tr("Caso, gênero e número definidos pelo artigo {a}."), { a: w }));
+      else if (m === "concorda") linhas.push(fmtN(tr("O artigo concorda com {w}."), { w: w }));
+      else if (m === "vocativo") linhas.push(fmtN(tr("Vocativo: depois de {w}, chama alguém."), { w: w }));
+      else if (m === "infinitivo") linhas.push(fmtN(tr("Artigo neutro singular com o infinitivo {w}: o infinitivo vira substantivo."), { w: w }));
+      else if (m === "terminacao") linhas.push(tr("Caso provável, deduzido da terminação (a forma não está no banco de formas)."));
+    });
+    if ((it.leituras || []).length > 1) linhas.push(tr("A forma é ambígua: o contexto decide entre as leituras abaixo."));
+    return linhas;
+  }
+  function tituloParadigma(tab, tr) {
+    tr = tr || idem;
+    if (tab.tipo === "artigo") return tr("Declinação do artigo");
+    if (tab.tipo === "verbo") return fmtN(tr("Conjugação: {tempo}"), { tempo: descreverAnalise(tab.titulo, tr) });
+    if (tab.tipo === "participle") return tr("Particípios (nominativo masculino singular)");
+    if (tab.tipo === "infinitive") return tr("Infinitivos");
+    return tr("Declinação");
+  }
+  // --- tabelas (paradigmas) ---
+  function grupoVoz(tempo, voz) {
+    if (["present", "imperfect", "perfect", "pluperfect"].indexOf(tempo) >= 0 &&
+        ["middle", "passive", "mediopassive"].indexOf(voz) >= 0) return "mediopassive";
+    return voz;
+  }
+  function formasDoLema(flexoes, lema) {
+    if (!flexoes) return [];
+    if (!flexoes._cacheLemas) {
+      flexoes._cacheLemas = new Map(); flexoes._idxLema = new Map();
+      flexoes._lemas.forEach(function (nome, i) {
+        if (!flexoes._idxLema.has(nome)) flexoes._idxLema.set(nome, []);
+        flexoes._idxLema.get(nome).push(i);
+      });
+    }
+    var cache = flexoes._cacheLemas;
+    if (cache.has(lema)) return cache.get(lema);
+    var idx = flexoes._idxLema.get(lema) || [], saida = [];
+    if (idx.length) {
+      var re = new RegExp("^([^\\t\\n]+)\\t(?:[^\\n]*?;)?(?:" + idx.join("|") + "):([0-9,]+)", "gm"), m;
+      while ((m = re.exec(flexoes._texto)) !== null) {
+        m[2].split(",").forEach(function (i) {
+          if (/^\d+$/.test(i) && +i < flexoes.analises.length) saida.push([m[1], flexoes.analises[+i].split(/\s+/).filter(Boolean)]);
+        });
+      }
+    }
+    if (cache.size > 50) cache.clear();
+    cache.set(lema, saida);
+    return saida;
+  }
+  function leituraDeTexto(s) { return leiturasDe(s.split(" "))[0] || [null, null, null, null, null, null, null]; }
+  var DIALETAL_RE = /εε|εσσι|οισι|αισι|ησι|αων|οιο|ηοσ|ιεσ|ιοσ/g;
+  function encher(formas, linhas, colunas, pos, lema, palavra) {
+    var cand = linhas.map(function () { return colunas.map(function () { return []; }); });
+    var ls = grSimples(lema || ""), ps = grSimples(palavra || ""), freq = new Map();
+    formas.forEach(function (x) { freq.set(x[0], (freq.get(x[0]) || 0) + 1); });
+    formas.forEach(function (x, k) {
+      var forma = x[0], l = x[1], grupo = x[2], p = pos(l), fs = grSimples(forma), comum = 0, comumP = 0;
+      while (comum < Math.min(fs.length, ls.length) && fs[comum] === ls[comum]) comum++;
+      while (comumP < Math.min(fs.length, ps.length) && fs[comumP] === ps[comumP]) comumP++;
+      var suspeita = (fs.match(DIALETAL_RE) || []).length;
+      var lista = Array.isArray(p) && Array.isArray(p[0]) ? p : (p ? [p] : []);
+      lista.forEach(function (rc) {
+        cand[rc[0]][rc[1]].push([[k === 0 ? 0 : 1, grupo[0] ? 1 : 0, grupo[1] ? 1 : 0, suspeita, -comum, -comumP,
+                                  -freq.get(forma), k], forma]);
+      });
+    });
+    return cand.map(function (linha) {
+      return linha.map(function (xs) {
+        xs.sort(function (a, b) { return cmpArr(a[0], b[0]); });
+        var out = [];
+        xs.forEach(function (x) {
+          if (cmpArr(x[0].slice(0, 7), xs[0][0].slice(0, 7)) === 0 && out.indexOf(x[1]) < 0 && out.length < 2) out.push(x[1]);
+        });
+        return out;
+      });
+    });
+  }
+  function fecharTabela(tipo, titulo, linhas, colunas, cel, item, leituras, posLeitura) {
+    var cheias = 0;
+    cel.forEach(function (l) { l.forEach(function (x) { if (x.length) cheias++; }); });
+    if (cheias < 2) return null;
+    var alvo = chaveFlexao(item.palavra), destaque = [];
+    for (var r = 0; r < linhas.length; r++)
+      for (var c = 0; c < colunas.length; c++)
+        if (cel[r][c].some(function (f) { return chaveFlexao(f) === alvo; })) destaque.push([r, c]);
+    var pelas = [];
+    function tem2(lista, p) { return lista.some(function (d) { return d[0] === p[0] && d[1] === p[1]; }); }
+    if (posLeitura)
+      leituras.forEach(function (l) {
+        posLeitura(l).forEach(function (p) { if (!tem2(pelas, p)) pelas.push([p[0], p[1]]); });
+      });
+    if (!destaque.length) destaque = pelas;
+    else if (destaque.some(function (d) { return tem2(pelas, d); }))
+      destaque = destaque.filter(function (d) { return tem2(pelas, d); });
+    return { tipo: tipo, titulo: titulo, linhas: linhas.slice(), colunas: colunas.slice(), celulas: cel, destaque: destaque };
+  }
+  function paradigma(dic, item) {
+    var v = item.verbete, classe = item.classe;
+    if (!v) return null;
+    var leituras = item.leituras.map(leituraDeTexto), linhas, colunas, cel, pos;
+    if (classe === "artigo" || has(PRONOMES_FIXOS, v.lema)) {
+      linhas = LINHAS_CASOS.slice(0, 4); colunas = COLS_GENERO;
+      cel = linhas.map(function () { return colunas.map(function () { return []; }); });
+      var tabela = classe === "artigo" ? ARTIGO_LEITURAS : PRONOMES_FIXOS[v.lema];
+      Object.keys(tabela).forEach(function (forma) {
+        tabela[forma].forEach(function (x) {
+          cel[linhas.indexOf(x[0])][colunas.indexOf(x[1] + " " + x[2])].push(forma);
+        });
+      });
+      return fecharTabela(classe === "artigo" ? "artigo" : "pronome", "", linhas, colunas, cel, item, leituras);
+    }
+    var formas = [], todas = formasDoLema(dic ? dic.flexoes : null, v.lema);
+    var dialetais = new Set();
+    todas.forEach(function (x) { if (DIALETOS_FLEXAO.some(function (d) { return tem(x[1], d); })) dialetais.add(x[0]); });
+    if (classe === "verbo") {
+      formas.push([v.lema, ["present", "indicative", /(μαι|μην)$/.test(v.lema) ? "mediopassive" : "active", null, null,
+                            "first-person", "singular"], [false, false]]);
+    } else if (classe === "substantivo" || classe === "adjetivo" || classe === "pronome") {
+      var temGenero = todas.some(function (x) { return ["masculine", "feminine", "neuter"].some(function (g) { return tem(x[1], g); }); });
+      var g = classe === "adjetivo" || (classe === "pronome" && temGenero) ? "masculine" : null;
+      var nn = ["ἡμεῖς", "ὑμεῖς", "σφεῖς"].indexOf(v.lema) >= 0 ? "plural" : "singular";
+      formas.push([v.lema, [null, null, null, "nominative", g, null, nn], [false, false]]);
+    }
+    todas.forEach(function (x) {
+      var forma = x[0], tokens = x[1];
+      if (tem(tokens, "comparative") || tem(tokens, "superlative")) return;
+      var dialeto = dialetais.has(forma);
+      leiturasDe(tokens).forEach(function (l) {
+        var inferido = false;
+        if (l[0] === null && l[1] === "indicative" && classe === "verbo") {
+          l = [TEMPO_EN[tempoVerbo(dic, forma, v.lema)] || null].concat(l.slice(1));
+          inferido = true;
+        } else if (l[0] === null && (l[1] === "participle" || l[1] === "infinitive") && classe === "verbo") {
+          l = [tempoNominal(forma, v.lema, l[1])].concat(l.slice(1));
+          inferido = true;
+        }
+        formas.push([forma, l, [dialeto, inferido]]);
+      });
+    });
+    if (classe === "substantivo" || classe === "adjetivo" || classe === "pronome") {
+      linhas = LINHAS_CASOS;
+      var semGen = classe === "substantivo" || (classe === "pronome" && !formas.some(function (x) { return x[1][4]; }));
+      if (semGen) {
+        colunas = ["singular", "plural"];
+        pos = function (l) { return linhas.indexOf(l[3]) >= 0 && colunas.indexOf(l[6]) >= 0 ? [linhas.indexOf(l[3]), colunas.indexOf(l[6])] : null; };
+      } else {
+        colunas = COLS_GENERO;
+        pos = function (l) {
+          var k = l[4] + " " + l[6];
+          return linhas.indexOf(l[3]) >= 0 && colunas.indexOf(k) >= 0 ? [linhas.indexOf(l[3]), colunas.indexOf(k)] : null;
+        };
+      }
+      cel = encher(formas, linhas, colunas, pos, v.lema, item.palavra);
+      if (!semGen)
+        formas.forEach(function (x) {
+          var forma = x[0], l = x[1];
+          if (linhas.indexOf(l[3]) >= 0 && l[4] === null && (l[6] === "singular" || l[6] === "plural"))
+            ["masculine", "feminine", "neuter"].forEach(function (gg) {
+              var c = colunas.indexOf(gg + " " + l[6]), r = linhas.indexOf(l[3]);
+              if (!cel[r][c].length) cel[r][c] = [forma];
+            });
+        });
+      return fecharTabela(classe, "", linhas, colunas, cel, item, leituras, function (l) { var p = pos(l); return p ? [p] : []; });
+    }
+    if (classe !== "verbo") return null;
+    var modos = new Set(leituras.map(function (l) { return l[1]; }));
+    if (modos.has("participle") || modos.has("infinitive")) {
+      var modo = modos.has("participle") ? "participle" : "infinitive";
+      linhas = ["present", "future", "aorist", "perfect"]; colunas = ["active", "middle", "passive"];
+      pos = function (l) {
+        if (l[1] !== modo || linhas.indexOf(l[0]) < 0) return null;
+        if (modo === "participle" && ((l[3] !== null && l[3] !== "nominative") || (l[4] !== null && l[4] !== "masculine"))) return null;
+        var vozes = colunas.indexOf(l[2]) >= 0 ? [l[2]] : (l[2] === "mediopassive" ? ["middle", "passive"] : []);
+        if (!vozes.length) return null;
+        return vozes.map(function (x) { return [linhas.indexOf(l[0]), colunas.indexOf(x)]; });
+      };
+      cel = encher(formas, linhas, colunas, pos, v.lema, item.palavra);
+      var cheiasR = [];
+      for (var r = 0; r < linhas.length; r++) if (cel[r].some(function (x) { return x.length; })) cheiasR.push(r);
+      var linhas2 = cheiasR.map(function (r) { return linhas[r]; });
+      cel = cheiasR.map(function (r) { return cel[r]; });
+      return fecharTabela(modo, modo, linhas2, colunas, cel, item, leituras, function (l) {
+        var out = [];
+        (colunas.indexOf(l[2]) >= 0 ? [l[2]] : ["middle", "passive"]).forEach(function (x) {
+          if (linhas2.indexOf(l[0]) >= 0) out.push([linhas2.indexOf(l[0]), colunas.indexOf(x)]);
+        });
+        return out;
+      });
+    }
+    var alvo = leituras.filter(function (l) { return l[0] && l[1] && l[2] && l[5]; })[0];
+    if (!alvo) return null;
+    var tempo = alvo[0], modoV = alvo[1], grupo = grupoVoz(alvo[0], alvo[2]);
+    linhas = ["first-person", "second-person", "third-person"]; colunas = ["singular", "plural"];
+    pos = function (l) {
+      return l[0] === tempo && l[1] === modoV && grupoVoz(l[0], l[2]) === grupo && linhas.indexOf(l[5]) >= 0 &&
+        colunas.indexOf(l[6]) >= 0 ? [linhas.indexOf(l[5]), colunas.indexOf(l[6])] : null;
+    };
+    cel = encher(formas, linhas, colunas, pos, v.lema, item.palavra);
+    return fecharTabela("verbo", tempo + " " + modoV + " " + grupo, linhas, colunas, cel, item, leituras,
+                        function (l) { var p = pos(l); return p ? [p] : []; });
+  }
   var COLUNAS_VOGAIS = [[], [AGUDO], [GRAVE], [CIRC], [SUAVE], [ASPERO], [SUAVE, AGUDO],
     [ASPERO, AGUDO], [SUAVE, GRAVE], [ASPERO, GRAVE], [SUAVE, CIRC], [ASPERO, CIRC],
     [DIERESE], [DIERESE, AGUDO], [DIERESE, GRAVE], [DIERESE, CIRC], [MACRON], [BRAQUIA]];
@@ -4210,7 +5329,11 @@
     resumirSignificado: resumirSignificado, glosaAproximada: glosaAproximada, contrairGlosa: contrairGlosa,
     LINGUAS: LINGUAS,
     formaDoQuadro: formaDoQuadro, Flexoes: Flexoes, ROTULO_FLEXAO: ROTULO_FLEXAO,
-    chaveFlexao: chaveFlexao, descreverAnalise: descreverAnalise
+    chaveFlexao: chaveFlexao, descreverAnalise: descreverAnalise,
+    analiseGramatical: analiseGramatical, paradigma: paradigma, textoEtiqueta: textoEtiqueta,
+    explicarAnalise: explicarAnalise, tituloParadigma: tituloParadigma, CORES_GRAM: CORES_GRAM,
+    CLASSES_GRAM: CLASSES_GRAM, ROTULO_CLASSE_GRAM: ROTULO_CLASSE_GRAM, ABREV_CASO: ABREV_CASO,
+    CASOS_GLOSA: CASOS_GLOSA, PREP_CASOS: PREP_CASOS
   };
   if (typeof module !== "undefined" && module.exports) module.exports = nucleo;
   else raiz.PloionNucleo = nucleo;

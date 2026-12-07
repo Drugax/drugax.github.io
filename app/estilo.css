@@ -209,3 +209,42 @@ dialog::backdrop { background: rgba(10,20,32,.55); }
   opacity: .75; pointer-events: none; }
 .tecla.diac .canto { font-size: 9px; }
 .tecla.ligada .canto, .tecla.travada .canto { color: #1b1b1b; }
+
+/* análise gramatical: cor da classe na palavra, selo com o caso ou a pessoa */
+.analise { line-height: 2.2; }
+.analise .pa { cursor: pointer; border-radius: 4px; padding: 0 1px; }
+.analise .pa:hover, .analise .pa:focus-visible { background: var(--superficie-2); outline: 1px solid var(--linha); }
+.selo { font: 700 11px var(--sans); border-radius: 4px; padding: 1px 4px; margin-left: 3px; vertical-align: 3px;
+        white-space: nowrap; background: var(--s-neutro-bg); color: var(--s-neutro-fg); }
+.selo.s-nominative { background: var(--s-nominative-bg); color: var(--s-nominative-fg); }
+.selo.s-genitive { background: var(--s-genitive-bg); color: var(--s-genitive-fg); }
+.selo.s-dative { background: var(--s-dative-bg); color: var(--s-dative-fg); }
+.selo.s-accusative { background: var(--s-accusative-bg); color: var(--s-accusative-fg); }
+.selo.s-vocative { background: var(--s-vocative-bg); color: var(--s-vocative-fg); }
+.g-artigo { color: var(--g-artigo); } .g-substantivo { color: var(--g-substantivo); }
+.g-adjetivo { color: var(--g-adjetivo); } .g-pronome { color: var(--g-pronome); }
+.g-verbo { color: var(--g-verbo); } .g-adverbio { color: var(--g-adverbio); }
+.g-preposicao { color: var(--g-preposicao); } .g-conjuncao { color: var(--g-conjuncao); }
+.g-particula { color: var(--g-particula); font-style: italic; } .g-interjeicao { color: var(--g-interjeicao); }
+.g-outra { color: var(--g-outra); }
+.g-prefixo { color: var(--g-preposicao); text-decoration: underline; text-underline-offset: 3px; }
+.g-aumento { color: var(--g-aumento); text-decoration: underline; text-underline-offset: 3px; }
+.legenda-anal { font: 13px var(--sans); color: var(--suave); margin-bottom: 8px; }
+.legenda-anal summary { cursor: pointer; }
+#legenda-anal { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; }
+#legenda-anal .item { white-space: nowrap; }
+#legenda-anal .quebra { flex-basis: 100%; height: 0; }
+.ficha #ficha-titulo .classe { font: 600 15px var(--sans); margin-left: 10px; }
+#ficha-corpo { font-size: 15px; }
+#ficha-corpo p { margin: 6px 0; }
+#ficha-corpo h3 { font: 600 14px var(--sans); color: var(--ouro-esc); margin: 14px 0 4px; }
+#ficha-corpo ul { margin: 4px 0; padding-left: 20px; }
+#ficha-corpo .grego { font-family: var(--grego); font-size: 17px; }
+#ficha-corpo .nota { font-size: 12px; color: var(--suave); }
+.paradigma { border-collapse: collapse; margin: 6px 0; font-size: 13px; }
+.paradigma th { background: var(--tecla-2); font: 600 12px var(--sans); padding: 4px 6px; border: 1px solid var(--linha); }
+.paradigma td { font-family: var(--grego); font-size: 16px; padding: 3px 8px; border: 1px solid var(--linha);
+                text-align: center; background: var(--superficie); }
+.paradigma td.marcado { background: var(--expr); font-weight: 700; }
+.paradigma td.vazio { color: var(--suave); }
+.tabela-rolagem { overflow-x: auto; }

@@ -1086,5 +1086,56 @@
   "uso": "Marcos 14,36; Romanos 8,15",
   "exemplo": "",
   "fonte": "base (gerado, revisar)"
+ },
+ {
+  "expressao": "εἰς τοὺς αἰῶνας",
+  "variantes": [
+   "εἰς τοὺς αἰῶνας",
+   "εἰς τὸν αἰῶνα",
+   "εἰς τοὺς αἰῶνας τῶν αἰώνων"
+  ],
+  "literal": "para sempre",
+  "sentido": "literalmente “para as eras”: fórmula de eternidade, comum nas doxologias",
+  "categoria": "Novo Testamento",
+  "uso": "Romanos, Hebreus, Apocalipse",
+  "exemplo": "Ἰησοῦς Χριστὸς ἐχθὲς καὶ σήμερον ὁ αὐτὸς καὶ εἰς τοὺς αἰῶνας (Hebreus 13,8)",
+  "fonte": "base (gerado, revisar)"
+ },
+ {
+  "expressao": "τίνα τρόπον",
+  "variantes": [
+   "τίνα τρόπον"
+  ],
+  "literal": "de que modo",
+  "sentido": "acusativo adverbial: “como?”, “de que maneira?”",
+  "categoria": "locuções",
+  "uso": "prosa ática (Platão, Xenofonte)",
+  "exemplo": "βουλόμενος θεάσασθαι τίνα τρόπον ποιήσουσιν (Platão, República 327a)",
+  "fonte": "base (gerado, revisar)"
+ },
+ {
+  "expressao": "ὃν τρόπον",
+  "variantes": [
+   "ὃν τρόπον"
+  ],
+  "literal": "do modo como",
+  "sentido": "acusativo adverbial com o relativo: “assim como”, “do mesmo modo que”",
+  "categoria": "locuções",
+  "uso": "prosa ática e Novo Testamento",
+  "exemplo": "ὃν τρόπον ὄρνις ἐπισυνάγει τὰ νοσσία αὐτῆς (Mateus 23,37)",
+  "fonte": "base (gerado, revisar)"
+ },
+ {
+  "expressao": "ὀλίγου δεῖν",
+  "variantes": [
+   "ὀλίγου δεῖν",
+   "ὀλίγου"
+  ],
+  "literal": "quase",
+  "sentido": "genitivo de preço: “por pouco”, “faltou pouco para…”; muitas vezes só ὀλίγου",
+  "categoria": "locuções",
+  "uso": "prosa ática (Platão, Demóstenes)",
+  "exemplo": "ὀλίγου ἐμαυτοῦ ἐπελαθόμην (Platão, Apologia 17a)",
+  "fonte": "base (gerado, revisar)"
  }
 ]

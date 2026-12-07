@@ -44,6 +44,7 @@
       <nav class="abas" role="tablist">
         <button role="tab" data-aba="translit"><img src="icones/translit.png" alt=""><span data-t="Transliteração"></span></button>
         <button role="tab" data-aba="traducao"><img src="icones/traducao.png" alt=""><span data-t="Tradução"></span></button>
+        <button role="tab" data-aba="analise"><img src="icones/analise.png" alt=""><span data-t="Análise"></span></button>
         <button role="tab" data-aba="dicionario"><img src="icones/dicionario.png" alt=""><span data-t="Dicionário"></span></button>
         <button role="tab" data-aba="expressoes"><img src="icones/expressoes.png" alt=""><span data-t="Expressões comuns"></span></button>
         <button role="tab" data-aba="quadro"><img src="icones/quadro.png" alt=""><span data-t="Quadro de caracteres"></span></button>
@@ -56,6 +57,13 @@
       <div class="painel" id="p-traducao" role="tabpanel" hidden>
         <div class="saida glosa" id="saida-glosa"></div>
         <p class="nota" data-t="A tradução com IA, por enquanto, está só na versão para Windows."></p>
+      </div>
+
+      <div class="painel" id="p-analise" role="tabpanel" hidden>
+        <details class="legenda-anal" id="det-legenda" open><summary data-t="Legenda"></summary>
+          <div id="legenda-anal"></div></details>
+        <div class="saida analise" id="saida-analise" lang="grc"></div>
+        <p class="nota" data-t="Clique numa palavra para ver a ficha com a tabela."></p>
       </div>
 
       <div class="painel" id="p-dicionario" role="tabpanel" hidden>
@@ -131,6 +139,13 @@
     <p class="miudo" data-t="Desenvolvido com o auxílio do Claude, inteligência artificial da Anthropic."></p>
     <p class="miudo"><span id="sobre-copy"></span> · <a href="../privacidade.html" target="_blank" rel="noopener">Privacidade · Privacy</a></p>
   </div>
+</dialog>
+
+<!-- ficha da palavra (análise gramatical) -->
+<dialog id="d-ficha" class="folha ficha">
+  <div class="folha-topo"><h2 id="ficha-titulo" lang="grc"></h2><button type="button" class="fechar" data-fechar>✕</button></div>
+  <div id="ficha-corpo"></div>
+  <div class="acoes-dic"><button type="button" id="b-ficha-dic" data-t="Ver no dicionário"></button></div>
 </dialog>
 
 <!-- apoio -->

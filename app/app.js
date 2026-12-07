@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var N = window.PloionNucleo;
-  var VERSAO = "3.1.3";
+  var VERSAO = "3.2.0";
   var IDIOMAS = [["pt", "Português"], ["en", "English"], ["es", "Español"], ["fr", "Français"],
     ["de", "Deutsch"], ["it", "Italiano"], ["ru", "Русский"], ["zh", "中文"], ["ar", "العربية"],
     ["el", "Ελληνικά"], ["ja", "日本語"], ["ko", "한국어"]];
@@ -108,6 +108,7 @@
     indice = new N.IndiceExpressoes(exprBruta.map(traduzirExpressao));
   }
   function aplicarTextos() {
+    if ($("legenda-anal")) { montarLegenda(); $("det-legenda").open = cfg.legenda !== false; }
     var cod = cfg.idioma;
     document.documentElement.lang = cod === "pt" ? "pt-BR" : cod;
     document.documentElement.dir = cod === "ar" ? "rtl" : "ltr";
@@ -497,6 +498,7 @@
   }
   function atualizarPaineis() {
     var t = ta.value;
+    if (cfg.aba === "analise") atualizarAnalise();
     var tl = $("saida-translit");
     if (!t.trim()) { tl.innerHTML = ""; tl.appendChild(vazio()); }
     else tl.textContent = t.split("\n").map(N.transliterar).join("\n");
@@ -517,6 +519,124 @@
       g.appendChild(sp);
     });
   }
+  // --- análise gramatical ---
+  function resumoItem(it) {
+    var linhas = [it.palavra + " — " + _(N.ROTULO_CLASSE_GRAM[it.classe])], v = it.verbete;
+    if (v) {
+      var sig = N.resumirSignificado((v.significados || [""])[0] || "");
+      linhas.push(sig ? v.lema + ": " + sig : v.lema);
+    }
+    it.leituras.slice(0, 4).forEach(function (l) { linhas.push("• " + N.descreverAnalise(l, _)); });
+    return linhas.join("\n");
+  }
+  function classeSelo(et) { return et.length === 1 && N.CASOS_GLOSA.indexOf(et[0]) >= 0 ? " s-" + et[0] : ""; }
+  function atualizarAnalise() {
+    var t = ta.value, saida = $("saida-analise");
+    saida.textContent = "";
+    if (!t.trim() || !dic) { saida.appendChild(vazio()); return; }
+    var pos = 0;
+    N.analiseGramatical(t, dic, td).forEach(function (it) {
+      if (it.ini > pos) saida.appendChild(document.createTextNode(t.slice(pos, it.ini)));
+      var sp = document.createElement("span");
+      sp.className = "pa"; sp.tabIndex = 0; sp.title = resumoItem(it);
+      it.partes.forEach(function (p) {
+        var e = document.createElement("span");
+        e.className = "g-" + (p[1] || it.classe); e.textContent = p[0];
+        sp.appendChild(e);
+      });
+      var resto = t.slice(it.ini + it.palavra.length, it.fim);
+      if (resto) { var r = document.createElement("span"); r.className = "g-" + it.classe; r.textContent = resto; sp.appendChild(r); }
+      if (it.etiqueta.length) {
+        var s = document.createElement("span");
+        s.className = "selo" + classeSelo(it.etiqueta); s.textContent = N.textoEtiqueta(it.etiqueta, _);
+        sp.appendChild(s);
+      }
+      sp.onclick = function () { abrirFicha(it); };
+      sp.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrirFicha(it); } };
+      saida.appendChild(sp);
+      pos = it.fim;
+    });
+    if (pos < t.length) saida.appendChild(document.createTextNode(t.slice(pos)));
+  }
+  function montarLegenda() {
+    var lg = $("legenda-anal"); lg.textContent = "";
+    N.CLASSES_GRAM.slice(0, -1).concat(["aumento"]).forEach(function (c) {
+      var e = document.createElement("span"); e.className = "item g-" + c;
+      e.textContent = "■ " + _(N.ROTULO_CLASSE_GRAM[c]); lg.appendChild(e);
+    });
+    var q = document.createElement("span"); q.className = "quebra"; lg.appendChild(q);
+    N.CASOS_GLOSA.forEach(function (c) {
+      var e = document.createElement("span"); e.className = "item";
+      var s = document.createElement("span"); s.className = "selo s-" + c; s.textContent = _(N.ABREV_CASO[c]);
+      e.appendChild(s); e.appendChild(document.createTextNode(" " + _(N.ROTULO_FLEXAO[c]))); lg.appendChild(e);
+    });
+  }
+  var itemFicha = null;
+  function abrirFicha(it) {
+    itemFicha = it;
+    var tit = $("ficha-titulo"), corpo = $("ficha-corpo"), v = it.verbete;
+    tit.textContent = "";
+    it.partes.forEach(function (p) {
+      var e = document.createElement("span"); e.className = "g-" + (p[1] || it.classe); e.textContent = p[0]; tit.appendChild(e);
+    });
+    var cl = document.createElement("span"); cl.className = "classe g-" + it.classe; cl.lang = cfg.idioma;
+    cl.textContent = _(N.ROTULO_CLASSE_GRAM[it.classe]); tit.appendChild(cl);
+    corpo.textContent = "";
+    function p(txt, classe) { var e = document.createElement("p"); if (classe) e.className = classe; e.textContent = txt; corpo.appendChild(e); return e; }
+    function h(txt) { var e = document.createElement("h3"); e.textContent = txt; corpo.appendChild(e); }
+    function lista(ls) {
+      var ul = document.createElement("ul");
+      ls.forEach(function (l) { var li = document.createElement("li"); li.textContent = N.descreverAnalise(l, _); ul.appendChild(li); });
+      corpo.appendChild(ul);
+    }
+    if (v) {
+      var e = p(_("Lema:") + " ");
+      var g = document.createElement("span"); g.className = "grego"; g.lang = "grc";
+      g.textContent = v.lema + (v.gram ? ", " + v.gram : ""); e.appendChild(g);
+      if ((v.significados || []).length) e.appendChild(document.createTextNode(" — " + v.significados.slice(0, 2).join("; ")));
+    } else p(_("Palavra sem verbete no dicionário."));
+    N.explicarAnalise(it, _).forEach(function (l) { p(l); });
+    if (it.leituras.length) { h(_("Análise")); lista(it.leituras); }
+    else if (["adverbio", "preposicao", "conjuncao", "particula", "interjeicao"].indexOf(it.classe) >= 0)
+      p(_("Palavra invariável: não tem caso nem conjugação."), "nota");
+    else if (v) p(_("A forma não está no banco de formas flexionadas."), "nota");
+    if (it.outras.length) { h(_("Outras leituras da forma, descartadas pelo contexto:")); lista(it.outras); }
+    var tab = N.paradigma(dic, it);
+    if (tab) {
+      h(N.tituloParadigma(tab, _));
+      // com masculino/feminino/neutro, singular e plural em duas tabelas (seis colunas não cabem)
+      var todas = tab.colunas.map(function (c, i) { return i; });
+      var blocos = todas.length === 6 ? [todas.slice(0, 3), todas.slice(3)] : [todas];
+      blocos.forEach(function (bloco) {
+        var caixa = document.createElement("div"); caixa.className = "tabela-rolagem";
+        var tb = document.createElement("table"); tb.className = "paradigma";
+        var tr0 = document.createElement("tr"); tr0.appendChild(document.createElement("th"));
+        bloco.forEach(function (c) { var th = document.createElement("th"); th.textContent = N.descreverAnalise(tab.colunas[c], _); tr0.appendChild(th); });
+        tb.appendChild(tr0);
+        tab.linhas.forEach(function (l, r) {
+          var tr = document.createElement("tr"), th = document.createElement("th");
+          th.textContent = N.descreverAnalise(l, _); tr.appendChild(th);
+          bloco.forEach(function (c) {
+            var formas = tab.celulas[r][c], td2 = document.createElement("td"); td2.lang = "grc";
+            td2.textContent = formas.join(" / ") || "—";
+            if (!formas.length) td2.className = "vazio";
+            if (tab.destaque.some(function (d) { return d[0] === r && d[1] === c; })) td2.className = "marcado";
+            tr.appendChild(td2);
+          });
+          tb.appendChild(tr);
+        });
+        caixa.appendChild(tb); corpo.appendChild(caixa);
+      });
+      p(_("Tabela montada com as formas do Wiktionary; algumas podem ser de outros dialetos."), "nota");
+    }
+    $("d-ficha").showModal();
+  }
+  $("b-ficha-dic").onclick = function () {
+    $("d-ficha").close();
+    if (itemFicha && itemFicha.verbete) abrirVerbete(itemFicha.verbete, itemFicha.palavra);
+  };
+  $("det-legenda").addEventListener("toggle", function () { cfg.legenda = $("det-legenda").open; salvarCfg(); });
+
   function vazio() {
     var p = document.createElement("p"); p.className = "vazio";
     p.textContent = _("Escreva algo em grego para ver aqui.");
@@ -554,6 +674,7 @@
     document.querySelectorAll(".painel").forEach(function (p) { p.hidden = p.id !== "p-" + nome; });
     if (nome === "quadro" && !$("quadro").firstChild) desenharQuadro();
     if (nome === "expressoes") filtrarExpr();
+    if (nome === "analise") atualizarAnalise();
   }
   document.querySelectorAll(".abas button").forEach(function (b) {
     b.onclick = function () { mostrarAba(b.getAttribute("data-aba")); };
@@ -778,6 +899,13 @@
     document.documentElement.setAttribute("data-tema", escuro ? "escuro" : "claro");
     $("op-escuro").checked = escuro;
     document.querySelector('meta[name="theme-color"]').content = escuro ? "#121a24" : "#1b3a5c";
+    var cores = N.CORES_GRAM[escuro ? "escuro" : "claro"], raiz = document.documentElement.style;
+    Object.keys(cores).forEach(function (k) {
+      if (k === "selos") Object.keys(cores.selos).forEach(function (c) {
+        raiz.setProperty("--s-" + c + "-bg", cores.selos[c][0]); raiz.setProperty("--s-" + c + "-fg", cores.selos[c][1]);
+      });
+      else raiz.setProperty("--g-" + k, cores[k]);
+    });
   }
   function aplicarTamanho() { document.documentElement.style.setProperty("--tam", cfg.tam + "px"); }
   $("b-menor").onclick = function () { cfg.tam = Math.max(14, cfg.tam - 2); salvarCfg(); aplicarTamanho(); };
