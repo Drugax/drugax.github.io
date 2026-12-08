@@ -65,6 +65,7 @@
         <div class="barra-ex">
           <label class="linha-ex"><input type="checkbox" id="op-exercicio" class="chave"><span data-t="Exercício: casos"></span></label>
           <button type="button" id="b-recomecar" data-t="Recomeçar" hidden></button>
+          <button type="button" id="b-lista" data-t="Lista de vocabulário…"></button>
           <button type="button" id="b-exercicios" data-t="Exercícios…"></button>
         </div>
         <div class="barra-treino" id="barra-treino" hidden>
@@ -91,6 +92,7 @@
         <div class="acoes-dic">
           <button type="button" id="b-novo" data-t="Adicionar verbete"></button>
           <button type="button" id="b-editar" data-t="Editar verbete" disabled></button>
+          <button type="button" id="b-vocab-meu" disabled></button>
         </div>
         <p class="nota" data-t="Os seus verbetes ficam guardados só neste navegador."></p>
       </div>
@@ -147,7 +149,7 @@
     <p class="miudo" lang="en">Text provided by Perseus Digital Library, with funding from The Annenberg CPB/Project. Original version available for viewing and download at <a href="http://www.perseus.tufts.edu/hopper/" target="_blank" rel="noopener">http://www.perseus.tufts.edu/hopper/</a>.</p>
     <p class="miudo" id="credito-formas" hidden data-t="Formas flexionadas: Wiktionary (en.wiktionary.org), via Wiktextract (kaikki.org), CC BY-SA 4.0."></p>
     <p><b id="sobre-autor"></b></p>
-    <p data-t="Meus sinceros agradecimentos à Universidade de São Paulo, à Faculdade de Filosofia, Letras e Ciências Humanas (FFLCH) e ao Prof. Dr. André Malta Campos."></p>
+    <p class="miudo" data-t="Projeto pessoal e independente."></p>
     <p class="miudo" data-t="Desenvolvido com o auxílio do Claude, inteligência artificial da Anthropic."></p>
     <p class="miudo"><span id="sobre-copy"></span> · <a href="../privacidade.html" target="_blank" rel="noopener">Privacidade · Privacy</a></p>
   </div>
@@ -165,7 +167,11 @@
   <div class="folha-topo"><h2 data-t="Exercícios"></h2><button type="button" class="fechar" data-fechar>✕</button></div>
   <div class="abas-ex" role="tablist">
     <button type="button" role="tab" id="aba-decl" data-t="Declinações"></button>
+    <button type="button" role="tab" id="aba-conj" data-t="Conjugações"></button>
+    <button type="button" role="tab" id="aba-formas" data-t="Formas"></button>
+    <button type="button" role="tab" id="aba-vocab" data-t="Vocabulário"></button>
     <button type="button" role="tab" id="aba-prova" data-t="Prova"></button>
+    <button type="button" role="tab" id="aba-prog" data-t="Progresso"></button>
   </div>
   <div id="sec-decl">
   <div class="barra-treino">
@@ -182,6 +188,62 @@
   </div>
   <div class="fb-ex" id="decl-fb"></div>
   </div>
+  <div id="sec-conj" hidden>
+    <div class="barra-treino">
+      <label class="linha-ex"><span data-t="Verbos:"></span><select id="sel-conj-grupo"></select></label>
+      <label class="linha-ex"><span data-t="Tempo:"></span><select id="sel-conj-tempo"></select></label>
+      <button type="button" id="b-prox-conj" data-t="Próxima tabela"></button>
+    </div>
+    <p class="decl-nome" id="conj-nome" lang="grc"></p>
+    <p class="decl-info" id="conj-info"></p>
+    <table class="decl-tabela conj-tabela" id="conj-tabela"></table>
+    <div class="barra-treino">
+      <button type="button" id="b-conj-conferir" data-t="Conferir"></button>
+      <button type="button" id="b-conj-respostas" data-t="Mostrar respostas"></button>
+      <button type="button" id="b-conj-limpar" data-t="Limpar"></button>
+    </div>
+    <div class="fb-ex" id="conj-fb"></div>
+  </div>
+  <div id="sec-formas" hidden>
+    <div class="barra-treino">
+      <label class="linha-ex"><span data-t="Mostrar:"></span><select id="sel-formas"></select></label>
+      <button type="button" id="b-prox-forma" data-t="Próxima forma"></button>
+    </div>
+    <p class="decl-info" data-t="Que forma é esta? Dê o lema e a análise."></p>
+    <p class="decl-nome forma-alvo" id="forma-alvo" lang="grc"></p>
+    <div class="prova-campos" id="forma-campos"></div>
+    <div class="barra-treino">
+      <button type="button" id="b-forma-conferir" data-t="Conferir"></button>
+      <button type="button" id="b-forma-respostas" data-t="Mostrar respostas"></button>
+      <button type="button" id="b-forma-tabela" data-t="Ver a tabela" hidden></button>
+    </div>
+    <div class="fb-ex" id="forma-fb"></div>
+  </div>
+  <div id="sec-vocab" hidden>
+    <div class="barra-treino">
+      <label class="linha-ex"><span data-t="Baralho:"></span><select id="sel-baralho"></select></label>
+    </div>
+    <p class="decl-info" id="vocab-resumo"></p>
+    <div class="cartao-vocab">
+      <p class="decl-nome" id="vocab-lema" lang="grc"></p>
+      <p class="decl-info" id="vocab-gram" lang="grc"></p>
+      <div id="vocab-verso"></div>
+    </div>
+    <div class="barra-treino">
+      <button type="button" id="b-vocab-ver" data-t="Mostrar significado"></button>
+      <button type="button" id="b-vocab-nao" data-t="Não lembrei" hidden></button>
+      <button type="button" id="b-vocab-sim" data-t="Lembrei" hidden></button>
+      <button type="button" id="b-vocab-mais" hidden></button>
+    </div>
+    <p class="miudo" data-t="Lembrou? A palavra volta daqui a mais dias. Não lembrou? Volta hoje mesmo."></p>
+  </div>
+  <div id="sec-prog" hidden>
+    <div class="barra-treino prog-topo">
+      <span class="miudo" data-t="O seu progresso fica guardado só neste navegador."></span>
+      <button type="button" id="b-apagar-hist" data-t="Apagar histórico"></button>
+    </div>
+    <div id="prog-corpo" class="prog"></div>
+  </div>
   <div id="sec-prova" hidden>
     <div class="barra-treino">
       <label class="linha-ex"><span data-t="Texto:"></span><select id="sel-prova"></select></label>
@@ -194,6 +256,28 @@
       <span id="prova-placar"></span>
     </div>
   </div>
+</dialog>
+
+<!-- lista de vocabulário do texto -->
+<dialog id="d-lista" class="folha exercicios">
+  <div class="folha-topo"><h2 data-t="Lista de vocabulário"></h2><button type="button" class="fechar" data-fechar>✕</button></div>
+  <div class="barra-treino">
+    <label class="linha-ex"><span data-t="Ordem:"></span><select id="sel-lista-ordem"></select></label>
+    <label class="linha-ex linha-chk"><input type="checkbox" id="op-lista-comuns"><span data-t="Sem as palavras mais comuns (ὁ, καί, δέ…)"></span></label>
+  </div>
+  <div id="lista-corpo" class="lista-vocab"></div>
+  <div class="barra-treino">
+    <button type="button" id="b-lista-copiar" data-t="Copiar"></button>
+    <button type="button" id="b-lista-csv" data-t="Salvar CSV…"></button>
+    <button type="button" id="b-lista-vocab" data-t="Pôr todas no meu vocabulário"></button>
+  </div>
+  <p class="miudo" id="lista-info"></p>
+</dialog>
+
+<!-- mensagem especial (só ao escrever “Douglasploion”) -->
+<dialog id="d-especial" class="folha especial">
+  <div class="folha-topo"><h2>Ploion</h2><button type="button" class="fechar" data-fechar>✕</button></div>
+  <div id="especial-corpo"></div>
 </dialog>
 
 <!-- apoio -->

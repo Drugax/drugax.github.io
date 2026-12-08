@@ -276,7 +276,7 @@ dialog::backdrop { background: rgba(10,20,32,.55); }
 .decl-tabela td { padding: 3px 4px; vertical-align: top; }
 .decl-tabela input { width: 9.5em; font: 18px var(--grego); padding: 4px 8px; border-radius: 8px;
   border: 1px solid var(--linha); background: var(--superficie); color: var(--texto); }
-.decl-tabela input.certo { background: #cdeccf; color: #123d17; border-color: #8cc890; }
+.decl-tabela input.certo, .decl-tabela input.quase { background: #cdeccf; color: #123d17; border-color: #8cc890; }
 .decl-tabela input.acento { background: #ffe58a; color: #5c4300; border-color: #d9b94a; }
 .decl-tabela input.errado { background: #ffd3d3; color: #5e1212; border-color: #e09a9a; }
 .decl-tabela .marca { display: block; font: 600 13px var(--sans); color: var(--texto); padding: 2px 4px 0; }
@@ -286,7 +286,7 @@ dialog::backdrop { background: rgba(10,20,32,.55); }
 
 /* exercícios: abas e prova */
 dialog.exercicios { width: min(640px, calc(100vw - 20px)); }
-.abas-ex { display: flex; gap: 6px; margin-bottom: 10px; }
+.abas-ex { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .abas-ex button[aria-selected="true"] { background: var(--diac); border-color: var(--ouro); font-weight: 600; }
 .prova-texto { font: 22px/1.6 var(--grego); margin: 12px 0 4px; }
 .prova-texto u { text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -320,6 +320,10 @@ dialog.exercicios { width: min(640px, calc(100vw - 20px)); }
   .decl-tabela input { font-size: 16px; padding: 4px 6px; }
   .prova-campos label { flex-wrap: wrap; }
   .prova-texto { font-size: 20px; }
+  .abas-ex { gap: 4px; }
+  .abas-ex button { padding-left: 9px; padding-right: 9px; }
+  .decl-nome { font-size: 20px; }
+  .conj-tabela th.caso { width: 5.6em; }
 }
 .erro-letra { color: #c00000; text-decoration: underline; text-decoration-thickness: 2px; font-weight: 700; }
 [data-tema="escuro"] .erro-letra { color: #ff8a80; }
@@ -329,3 +333,46 @@ dialog.exercicios { width: min(640px, calc(100vw - 20px)); }
 .foto-feijoada img { width: 100%; max-width: 380px; height: auto; border-radius: 12px; display: block; margin: 0 auto;
   box-shadow: 0 4px 14px rgba(0,0,0,.18); }
 .foto-feijoada figcaption { font: 13px/1.4 var(--sans); opacity: .8; margin-top: 6px; }
+
+/* conjugação, progresso e mensagem especial */
+.conj-tabela th.caso { width: 7.5em; }
+.prog-topo { justify-content: space-between; align-items: center; }
+.prog h3 { font: 600 16px var(--sans); color: var(--azul); margin: 16px 0 6px; }
+.prog h3:first-child { margin-top: 4px; }
+.prog p { margin: 3px 0; font: 14px var(--sans); }
+.prog .info { opacity: .75; }
+.prog [lang="grc"] { font: 16px var(--grego); }
+.prog-dias { display: flex; gap: 4px; align-items: flex-end; height: 90px; padding: 4px 0 18px; }
+.prog-dia { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; }
+.prog-barra { width: 100%; max-width: 22px; background: var(--ouro); border-radius: 4px 4px 0 0; min-height: 0; }
+.prog-dia span { position: absolute; bottom: -16px; font: 11px var(--sans); opacity: .7; }
+dialog.especial { width: min(620px, calc(100vw - 20px)); }
+.especial-texto { font: 21px var(--grego); line-height: 1.45; margin: 14px 0 0; }
+.especial-ass { font: italic 18px var(--grego); text-align: right; margin: 22px 0 0; }
+.especial-texto.traducao, .especial-ass.traducao { font: 14px var(--sans); opacity: .75; margin-top: 4px; font-style: normal; }
+/* identificar a forma */
+.forma-alvo { font-size: 30px; margin: 4px 0 10px; }
+#forma-campos { margin-bottom: 6px; }
+#forma-campos input { width: 9em; }
+#conj-fb, #forma-fb { white-space: pre-line; }
+/* vocabulário */
+.cartao-vocab { border: 1px solid var(--linha); border-radius: 12px; padding: 10px 16px 12px; margin: 8px 0 10px; min-height: 120px; }
+.cartao-vocab #vocab-lema { font-size: 32px; margin: 2px 0 0; }
+.cartao-vocab #vocab-gram { margin: 0 0 6px; font-family: var(--grego); font-size: 16px; }
+#vocab-verso { font: 15px/1.5 var(--sans); }
+#vocab-verso ol { margin: 4px 0; padding-left: 1.4em; }
+#vocab-verso .info { opacity: .75; margin: 2px 0; }
+/* lista de vocabulário */
+.lista-vocab { max-height: min(55vh, 520px); overflow: auto; border: 1px solid var(--linha); border-radius: 10px; padding: 6px 12px; margin: 8px 0; }
+.lista-vocab p { margin: 8px 0; font: 14px/1.45 var(--sans); }
+.lista-vocab .lema { font: 600 18px var(--grego); color: var(--azul); }
+.lista-vocab .gram { font: 16px var(--grego); opacity: .8; }
+.lista-vocab .info { opacity: .7; }
+.lista-vocab .sig { display: block; }
+.lista-vocab .formas { display: block; }
+.lista-vocab .falta { color: #c00000; }
+[data-tema="escuro"] .lista-vocab .falta { color: #ff8a80; }
+.barra-treino .linha-chk { flex-wrap: nowrap !important; align-items: flex-start; gap: 6px; }
+.barra-treino .linha-chk input { flex: none; margin-top: 3px; }
+.lista-vocab p { margin: 10px 0; }
+.decl-tabela input:disabled { background: transparent; border-style: dashed; color: var(--suave); text-align: center; opacity: .7; }

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var N = window.PloionNucleo;
-  var VERSAO = "3.3.0";
+  var VERSAO = "3.4.0";
   var IDIOMAS = [["pt", "Português"], ["en", "English"], ["es", "Español"], ["fr", "Français"],
     ["de", "Deutsch"], ["it", "Italiano"], ["ru", "Русский"], ["zh", "中文"], ["ar", "العربية"],
     ["el", "Ελληνικά"], ["ja", "日本語"], ["ko", "한국어"]];
@@ -122,6 +122,22 @@
         $("decl-info").textContent = _(decl.subtipos[n0.subtipo].rotulo);
         pintarDecl();
       }
+      montarFiltrosConj();
+      rotulosConj();
+      if (conjAtual !== null) { $("conj-nome").textContent = N.cabecalhoConjugacao(conj.tabelas[conjAtual], conj, _); pintarConj(); }
+      montarFiltroFormas();
+      montarBaralhos();
+      if (!$("sec-vocab").hidden) pintarVocab();
+      if (formaAtual) {  // os rótulos dos campos mudam de idioma; as respostas ficam
+        var antes = formaAtual, resp = {};
+        N.camposForma(antes.item).forEach(function (c) { resp[c] = $("fm-" + c).value; });
+        mostrarForma(antes.item);
+        formaAtual = antes;
+        N.camposForma(antes.item).forEach(function (c) { $("fm-" + c).value = resp[c]; });
+        if (antes.resultado) antes.resultado = N.corrigirForma(antes.item, antes.respostas, _);
+        pintarForma();
+      }
+      if (!$("sec-prog").hidden) desenharProgresso();
     }
     var cod = cfg.idioma;
     document.documentElement.lang = cod === "pt" ? "pt-BR" : cod;
@@ -140,6 +156,7 @@
     $("img-feijoada").alt = _(N.LEGENDA_FEIJOADA);
     var ap = $("texto-apoio"); ap.textContent = "";
     TEXTO_APOIO.forEach(function (p) { var e = document.createElement("p"); e.textContent = _(p); ap.appendChild(e); });
+    atualizarBVocab();
     $("busca").placeholder = "λόγος · lo/gos · logos";
     $("filtro-expr").placeholder = _("Filtrar:").replace(":", "") + "…";
     var sel = $("sel-idioma");
@@ -546,8 +563,29 @@
     tempoPainel = setTimeout(atualizarPaineis, 90);
     atualizarRapido();
   }
+  // mensagem especial: abre uma vez por ocorrência de “Douglasploion”, quando a palavra fica completa
+  var especiaisAntes = 0;
+  function verificarEspecial() {
+    var n = N.acharEspecial(ta.value).length;
+    if (n > especiaisAntes) mostrarEspecial();
+    especiaisAntes = n;
+  }
+  function mostrarEspecial() {
+    var corpo = $("especial-corpo"), traduzir = cfg.idioma !== "pt";
+    corpo.textContent = "";
+    function par(texto, cls) {
+      var p = document.createElement("p"); p.className = cls; p.lang = "pt-BR"; p.textContent = texto; corpo.appendChild(p);
+      if (traduzir && _(texto) !== texto) {
+        var t = document.createElement("p"); t.className = cls + " traducao"; t.textContent = _(texto); corpo.appendChild(t);
+      }
+    }
+    N.TEXTO_ESPECIAL.forEach(function (t) { par(t, "especial-texto"); });
+    par(N.ASSINATURA_ESPECIAL, "especial-ass");
+    abrir("d-especial");
+  }
   function atualizarPaineis() {
     var t = ta.value;
+    verificarEspecial();
     if (cfg.aba === "analise") atualizarAnalise();
     var tl = $("saida-translit");
     if (!t.trim()) { tl.innerHTML = ""; tl.appendChild(vazio()); }
@@ -672,6 +710,7 @@
     N.perguntasDeCaso(itensAnal).forEach(function (p) { if (p[0] === i) certo = p[1]; });
     if (certo === null) return;
     respostasEx[chaveEx(it)] = [caso, caso === certo];
+    registrar({ t: "caso", i: certo, c: caso === certo ? 1 : 0, n: 1 });
     var msg = [caso === certo ? _("Certo!") : _("Não é bem isso: você escolheu {escolha}.").replace("{escolha}", _(N.ROTULO_FLEXAO[caso])),
                _("{palavra} está no {caso}.").replace("{palavra}", it.palavra).replace("{caso}", _(N.ROTULO_FLEXAO[certo]))];
     msgEx = msg.concat(N.explicarCaso(itensAnal, i, _)).join(" ");
@@ -687,18 +726,23 @@
     if (!$("escolha-caso").hidden && !$("escolha-caso").contains(e.target) && !(e.target.closest && e.target.closest(".pa"))) fecharEscolha();
   });
   // --- exercício de declinação ---
-  var decl = null, declAtual = null, declRes = [], declRevelado = false, filtrosDecl = [];
+  var decl = null, declAtual = null, declRes = [], declRevelado = false, declRegistrado = true, filtrosDecl = [];
+  var conj = null, conjAtual = null, conjRes = [], conjRevelado = false, conjRegistrado = true;
   $("b-exercicios").onclick = function () {
     var abrirJa = function () {
-      montarFiltrosDecl(); montarFontesProva();
+      montarFiltrosDecl(); montarFiltrosConj(); montarFiltroFormas(); montarBaralhos(); montarFontesProva();
       if (declAtual === null) proximoNome(true);
       abrir("d-exercicios"); mostrarAbaEx(cfg.abaEx || "decl");
     };
     if (decl) return abrirJa();
     fetch("dados/frases_treino.json").then(function (r) { return r.json(); }).then(function (d) {
-      decl = d.declinacoes || { subtipos: {}, nomes: [] }; montarTabelaDecl(); abrirJa();
+      decl = d.declinacoes || { subtipos: {}, nomes: [] };
+      conj = d.conjugacoes || { tipos: {}, tabelas: [] };
+      baralhos = (d.vocabulario || {}).baralhos || [];
+      montarTabelaDecl(); montarTabelaConj(); abrirJa();
     }).catch(function () { avisar(_("Não encontrei o arquivo das frases prontas (frases_treino.json)."), true); });
   };
+  $("d-exercicios").addEventListener("close", function () { registrarTabela("decl"); registrarTabela("conj"); registrarForma(); });
   function montarFiltrosDecl() {
     var sel = $("sel-decl"); sel.textContent = "";
     filtrosDecl = [["", _("Todas as declinações")]];
@@ -727,7 +771,7 @@
         inp.addEventListener("change", function () { conferirCelula(k); });
         ligarBarraNoCampo(inp);
         inp.addEventListener("keydown", function (e) {
-          if (e.key === "Enter") { e.preventDefault(); conferirCelula(k); var p = $("decl-" + ((k + 1) % 10)); p.focus(); p.select(); }
+          if (e.key === "Enter") { e.preventDefault(); conferirCelula(k); var p = proximaCasa("decl", decl.nomes[declAtual].formas, k); p.focus(); p.select(); }
         });
         m.className = "marca"; m.id = "decl-m-" + k;
         td.appendChild(inp); td.appendChild(m); tr.appendChild(td);
@@ -753,10 +797,11 @@
   }
   function feitosDecl() {
     var l = cfg.declFeitos || [], out = [];
-    decl.nomes.forEach(function (n, i) { if (l.indexOf(n.lema) >= 0) out.push(i); });
+    decl.nomes.forEach(function (n, i) { if (l.indexOf(N.chaveDeclinacao(n)) >= 0) out.push(i); });
     return out;
   }
   function proximoNome(novoFiltro) {
+    registrarTabela("decl");
     var filtro = $("sel-decl").value;
     cfg.declFiltro = filtro; salvarCfg();
     var i = N.proximoNomeDeclinacao(decl, filtro, feitosDecl(), novoFiltro ? null : declAtual);
@@ -770,73 +815,616 @@
     limparDecl();
   }
   function limparDecl() {
-    declRes = []; declRevelado = false;
-    for (var k = 0; k < 10; k++) { var c = $("decl-" + k); c.value = ""; c.dataset.anterior = ""; }
+    registrarTabela("decl");
+    declRes = []; declRevelado = false; declRegistrado = false;
+    var primeira = prepararCasas("decl", decl.nomes[declAtual].formas);
     pintarDecl();
-    if (!toque) $("decl-0").focus();
+    if (!toque && primeira) primeira.focus();
   }
   function pintarGrafema(dest, g) {
     if (g[1]) dest.appendChild(document.createTextNode(g[0]));
     else { var x = document.createElement("span"); x.className = "erro-letra"; x.textContent = g[0]; dest.appendChild(x); }
   }
-  function limparMarcaCelula(k) {  // ao reescrever, a cor e a marca antigas somem
-    if (!declRes[k]) return;
-    declRes[k] = null; $("decl-" + k).className = ""; var m = $("decl-m-" + k); m.textContent = ""; m.hidden = !declRevelado;
+  function limparMarcaCelula(k, prefixo) {  // ao reescrever, a cor e a marca antigas somem
+    prefixo = prefixo || "decl";
+    var res = prefixo === "conj" ? conjRes : declRes, rev = prefixo === "conj" ? conjRevelado : declRevelado;
+    if (!res[k]) return;
+    res[k] = null; $(prefixo + "-" + k).className = ""; var m = $(prefixo + "-m-" + k); m.textContent = ""; m.hidden = !rev;
   }
   function conferirCelula(k) {
     if (declAtual === null) return;
     var c = $("decl-" + k);
+    if (!decl.nomes[declAtual].formas[k].length) return;
     if (cfg.sigma && /σ\s*$/.test(c.value)) { c.value = c.value.replace(/σ(\s*)$/, "ς$1"); c.dataset.anterior = c.value; }
     var r = N.conferirForma(c.value, decl.nomes[declAtual].formas[k]);
     declRes[k] = r === "vazio" ? null : r;
     pintarDecl();
   }
-  function pintarDecl() {
-    if (declAtual === null) return;
-    var n = decl.nomes[declAtual];
-    for (var k = 0; k < 10; k++) {
-      var res = declRes[k], c = $("decl-" + k), m = $("decl-m-" + k);
-      c.className = res || "";
-      m.textContent = { acento: "≈ ", errado: "✗ " }[res] || "";
-      m.hidden = !m.textContent && !(res !== "certo" && declRevelado);
-      var dif = c.value.trim() ? N.diferencaForma(c.value, n.formas[k]) : [n.formas[k][0], [], []];
+  function prepararCasas(prefixo, formas) {  // casas que não existem: “—”, desabilitadas
+    var primeira = null;
+    formas.forEach(function (f, k) {
+      var c = $(prefixo + "-" + k);
+      c.value = f.length ? "" : "—"; c.dataset.anterior = ""; c.disabled = !f.length; c.className = "";
+      if (f.length && primeira === null) primeira = c;
+    });
+    return primeira;
+  }
+  function proximaCasa(prefixo, formas, k) {
+    for (var d = 1; d <= formas.length; d++) { var j = (k + d) % formas.length; if (formas[j].length) return $(prefixo + "-" + j); }
+    return $(prefixo + "-" + k);
+  }
+  function pintarCasas(prefixo, res, formas, revelado) {  // declinação e conjugação
+    for (var k = 0; k < formas.length; k++) {
+      var r = res[k], c = $(prefixo + "-" + k), m = $(prefixo + "-m-" + k);
+      if (!formas[k].length) { m.textContent = ""; m.hidden = true; continue; }
+      c.className = r || "";
+      m.textContent = { quase: "≈ ", acento: "≈ ", errado: "✗ " }[r] || "";
+      m.hidden = !m.textContent && !(!N.valeComoCerto(r) && revelado);
+      var dif = c.value.trim() ? N.diferencaForma(c.value, formas[k]) : [formas[k][0], [], []];
       var e = document.createElement("span"); e.className = "resp"; e.lang = "grc";
-      if (res !== "certo" && declRevelado) {  // a forma certa, com o que faltou ou está errado em vermelho
+      if (r === "quase") {  // vale como certo: ao lado, a forma com o acento certo
+        dif[1].forEach(function (g) { pintarGrafema(e, g); });
+      } else if (!N.valeComoCerto(r) && revelado) {  // a forma certa, com o que faltou ou está errado em vermelho
         e.appendChild(document.createTextNode("→ "));
         if (dif[1].length) dif[1].forEach(function (g) { pintarGrafema(e, g); });
         else e.appendChild(document.createTextNode(dif[0]));
-      } else if (res === "acento" || res === "errado") {  // a própria resposta, com o que está errado em vermelho
+      } else if (r === "acento" || r === "errado") {  // a própria resposta, com o que está errado em vermelho
         dif[2].forEach(function (g) { pintarGrafema(e, g); });
-        if (res === "errado" && N.faltamLetras(c.value, n.formas[k])) e.appendChild(document.createTextNode("  · " + _("faltam letras")));
+        if (r === "errado" && N.faltamLetras(c.value, formas[k])) e.appendChild(document.createTextNode("  · " + _("faltam letras")));
       }
       m.appendChild(e);
     }
-    var certas = declRes.filter(function (r) { return r === "certo"; }).length;
-    var l = [_("Certas: {c} de 10").replace("{c}", certas)];
-    if (declRes.indexOf("acento") >= 0) l.push(_("≈ As letras estão certas: confira acento, espírito e iota subscrito."));
+  }
+  function pintarDecl() {
+    if (declAtual === null) return;
+    var n = decl.nomes[declAtual];
+    pintarCasas("decl", declRes, n.formas, declRevelado);
+    var certas = declRes.filter(N.valeComoCerto).length, ativas = N.casasAtivas(n.formas).length;
+    var l = [_("Certas: {c} de {t}").replace("{c}", certas).replace("{t}", ativas)];
+    if (declRes.indexOf("quase") >= 0) l.push(_("≈ Só o acento ou o espírito está diferente: vale como certo."));
+    if (declRes.indexOf("acento") >= 0) l.push(_("≈ Quase: confira o iota subscrito (e o acento, quando ele muda o sentido)."));
     if (declRes.indexOf("errado") >= 0) l.push(_("✗ Forma errada. Dica: compare com a terminação do caso."));
-    if (certas === 10 || declRevelado) {
-      if (certas === 10) {
+    if (certas === ativas || declRevelado) {
+      if (certas === ativas) {
         l[0] = _("Tabela completa!") + " " + l[0];
+        registrarTabela("decl");
         cfg.declFeitos = cfg.declFeitos || [];
-        if (cfg.declFeitos.indexOf(n.lema) < 0) { cfg.declFeitos.push(n.lema); salvarCfg(); }
+        if (cfg.declFeitos.indexOf(N.chaveDeclinacao(n)) < 0) { cfg.declFeitos.push(N.chaveDeclinacao(n)); salvarCfg(); }
       }
-      l.push(_("Terminações:") + " " + decl.subtipos[n.subtipo].terminacoes);
+      l.push(_("Terminações:") + " " + _(decl.subtipos[n.subtipo].terminacoes));
     }
     var ordem = N.nomesDeclinacao(decl, $("sel-decl").value), f = feitosDecl().filter(function (i) { return ordem.indexOf(i) >= 0; }).length;
     l.push(_("feitas: {f} de {t}").replace("{f}", f).replace("{t}", ordem.length));
     $("decl-fb").textContent = l.join("\n");
   }
-  // --- abas e modo prova ---
-  var prova = null;
-  function mostrarAbaEx(aba) {
-    cfg.abaEx = aba; salvarCfg();
-    $("sec-decl").hidden = aba !== "decl"; $("sec-prova").hidden = aba !== "prova";
-    $("aba-decl").setAttribute("aria-selected", aba === "decl"); $("aba-prova").setAttribute("aria-selected", aba === "prova");
-    if (aba === "prova" && !prova) novaProva();
+  // --- exercício de conjugação ---
+  function montarFiltrosConj() {
+    [["sel-conj-grupo", [["", _("Todos os verbos")]].concat(N.GRUPOS_CONJUGACAO), cfg.conjGrupo],
+     ["sel-conj-tempo", [["", _("Todos os tempos")]].concat(N.TEMPOS_CONJUGACAO), cfg.conjTempo]].forEach(function (x) {
+      var sel = $(x[0]); sel.textContent = "";
+      x[1].forEach(function (f) { var o = document.createElement("option"); o.value = f[0]; o.textContent = _(f[1]); sel.appendChild(o); });
+      sel.value = x[2] || "";
+    });
   }
-  $("aba-decl").onclick = function () { mostrarAbaEx("decl"); };
-  $("aba-prova").onclick = function () { mostrarAbaEx("prova"); };
+  function montarTabelaConj() {
+    var tb = $("conj-tabela"); tb.textContent = "";
+    var cab = document.createElement("tr");
+    ["", _("Singular"), _("Plural")].forEach(function (t) { var th = document.createElement("th"); th.textContent = t; cab.appendChild(th); });
+    tb.appendChild(cab);
+    N.PESSOAS_CONJUGACAO.forEach(function (pessoa, r) {
+      var tr = document.createElement("tr"), th = document.createElement("th");
+      th.className = "caso"; th.textContent = _(pessoa); tr.appendChild(th);
+      [r, 3 + r].forEach(function (k) {
+        var td = document.createElement("td"), inp = document.createElement("input"), m = document.createElement("span");
+        inp.id = "conj-" + k; inp.lang = "grc"; inp.autocomplete = "off"; inp.spellcheck = false;
+        inp.setAttribute("autocapitalize", "off");
+        inp.addEventListener("input", function (e) { converterCampo(inp, e); limparMarcaCelula(k, "conj"); });
+        inp.addEventListener("change", function () { conferirConj(k); });
+        ligarBarraNoCampo(inp);
+        inp.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") { e.preventDefault(); conferirConj(k); var p = proximaCasa("conj", conj.tabelas[conjAtual].formas, k); p.focus(); p.select(); }
+        });
+        m.className = "marca"; m.id = "conj-m-" + k;
+        td.appendChild(inp); td.appendChild(m); tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  }
+  function feitosConj() {
+    var l = cfg.conjFeitos || [], out = [];
+    conj.tabelas.forEach(function (t, i) { if (l.indexOf(N.chaveConjugacao(t)) >= 0) out.push(i); });
+    return out;
+  }
+  function significado(lema) {
+    var v = dic && dic.buscarExato(lema).map(function (x) { return x[0]; }).filter(function (x) { return x.lema === lema && x.significados && x.significados.length; })[0];
+    return v ? N.resumirSignificado(v.significados[0]) : "";
+  }
+  function proximaConj(novoFiltro) {
+    if (!conj || !conj.tabelas.length) return;
+    registrarTabela("conj");
+    var g = $("sel-conj-grupo").value, t = $("sel-conj-tempo").value;
+    var i = N.proximaTabelaConjugacao(conj, g, t, feitosConj(), novoFiltro ? null : conjAtual);
+    if (i === null) {  // nenhuma tabela com esse verbo e esse tempo: volta para todos os tempos
+      $("sel-conj-tempo").value = ""; t = "";
+      i = N.proximaTabelaConjugacao(conj, g, "", feitosConj(), null);
+    }
+    cfg.conjGrupo = g; cfg.conjTempo = t; salvarCfg();
+    conjAtual = i;
+    var tab = conj.tabelas[i];
+    $("conj-nome").textContent = N.cabecalhoConjugacao(tab, conj, _);
+    $("conj-info").textContent = significado(tab.verbo);
+    limparConj();
+  }
+  function rotulosConj() {  // pessoas × singular/plural, ou os rótulos próprios (infinitivos)
+    var tp = conjAtual !== null ? conj.tipos[conj.tabelas[conjAtual].tipo] : {};
+    var ths = document.querySelectorAll("#conj-tabela th");
+    (tp.colunas || ["Singular", "Plural"]).forEach(function (t, k) { ths[k + 1].textContent = _(t); });
+    (tp.linhas || N.PESSOAS_CONJUGACAO).forEach(function (p, r) { ths[3 + r].textContent = _(p); });
+  }
+  function limparConj() {
+    registrarTabela("conj");
+    conjRes = []; conjRevelado = false; conjRegistrado = false;
+    rotulosConj();
+    var primeira = prepararCasas("conj", conj.tabelas[conjAtual].formas);
+    pintarConj();
+    if (!toque && primeira) primeira.focus();
+  }
+  function conferirConj(k) {
+    if (conjAtual === null) return;
+    var c = $("conj-" + k);
+    if (!conj.tabelas[conjAtual].formas[k].length) return;
+    if (cfg.sigma && /σ\s*$/.test(c.value)) { c.value = c.value.replace(/σ(\s*)$/, "ς$1"); c.dataset.anterior = c.value; }
+    var r = N.conferirForma(c.value, conj.tabelas[conjAtual].formas[k]);
+    conjRes[k] = r === "vazio" ? null : r;
+    pintarConj();
+  }
+  function pintarConj() {
+    if (conjAtual === null) return;
+    var tab = conj.tabelas[conjAtual];
+    pintarCasas("conj", conjRes, tab.formas, conjRevelado);
+    var certas = conjRes.filter(N.valeComoCerto).length, ativas = N.casasAtivas(tab.formas).length;
+    var l = [_("Certas: {c} de {t}").replace("{c}", certas).replace("{t}", ativas)];
+    if (conjRes.indexOf("quase") >= 0) l.push(_("≈ Só o acento ou o espírito está diferente: vale como certo."));
+    if (conjRes.indexOf("acento") >= 0) l.push(_("≈ Quase: confira o iota subscrito (e o acento, quando ele muda o sentido)."));
+    if (conjRes.indexOf("errado") >= 0) l.push(_("✗ Forma errada. Dica: compare com a terminação da pessoa."));
+    if (certas === ativas || conjRevelado) {
+      if (certas === ativas) {
+        l[0] = _("Tabela completa!") + " " + l[0];
+        registrarTabela("conj");
+        cfg.conjFeitos = cfg.conjFeitos || [];
+        if (cfg.conjFeitos.indexOf(N.chaveConjugacao(tab)) < 0) { cfg.conjFeitos.push(N.chaveConjugacao(tab)); salvarCfg(); }
+      }
+      l.push(_("Terminações:") + " " + _(conj.tipos[tab.tipo].terminacoes));
+    }
+    var ordem = N.tabelasConjugacao(conj, $("sel-conj-grupo").value, $("sel-conj-tempo").value);
+    var f = feitosConj().filter(function (i) { return ordem.indexOf(i) >= 0; }).length;
+    l.push(_("feitas: {f} de {t}").replace("{f}", f).replace("{t}", ordem.length));
+    $("conj-fb").textContent = l.join("\n");
+  }
+  $("sel-conj-grupo").onchange = $("sel-conj-tempo").onchange = function () { proximaConj(true); };
+  $("b-prox-conj").onclick = function () { proximaConj(false); };
+  $("b-conj-conferir").onclick = function () { for (var k = 0; k < 6; k++) conferirConj(k); };
+  $("b-conj-respostas").onclick = function () { for (var k = 0; k < 6; k++) conferirConj(k); registrarTabela("conj"); conjRevelado = true; pintarConj(); };
+  $("b-conj-limpar").onclick = limparConj;
+
+  // --- identificar a forma ---
+  var formaAtual = null, formasVistas = [];
+  function montarFiltroFormas() {
+    var sel = $("sel-formas"); sel.textContent = "";
+    N.FILTROS_FORMAS.forEach(function (f) { var o = document.createElement("option"); o.value = f[0]; o.textContent = _(f[1]); sel.appendChild(o); });
+    sel.value = cfg.formasFiltro || "";
+  }
+  function proximaForma() {
+    if (!decl || !conj) return;
+    registrarForma();
+    var filtro = $("sel-formas").value;
+    cfg.formasFiltro = filtro; salvarCfg();
+    var itens = N.formasParaIdentificar(decl, conj, filtro), vistas = formasVistas.slice(-30);
+    var opcoes = itens.filter(function (it) { return vistas.indexOf(it.forma) < 0; });
+    if (!opcoes.length) opcoes = itens;
+    if (!opcoes.length) return;
+    var it = opcoes[Math.floor(Math.random() * opcoes.length)];
+    formasVistas = formasVistas.concat([it.forma]).slice(-60);
+    mostrarForma(it);
+  }
+  function mostrarForma(it) {
+    formaAtual = { item: it, resultado: null, revelado: false, registrado: false, id: Date.now(), respostas: {} };
+    $("forma-alvo").textContent = it.forma;
+    var cx = $("forma-campos"); cx.textContent = "";
+    N.camposForma(it).forEach(function (c) {
+      var lb = document.createElement("label");
+      lb.appendChild(document.createTextNode(_(N.ROTULO_CAMPO[c]) + ":"));
+      if (c === "lema") {
+        var inp = document.createElement("input");
+        inp.id = "fm-lema"; inp.lang = "grc"; inp.autocomplete = "off"; inp.spellcheck = false; inp.setAttribute("autocapitalize", "off");
+        inp.addEventListener("input", function (e) { converterCampo(inp, e); });
+        inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); conferirFormaAtual(); } });
+        ligarBarraNoCampo(inp);
+        lb.appendChild(inp);
+      } else {
+        var sel = document.createElement("select");
+        sel.id = "fm-" + c;
+        [["", "—"]].concat(N.OPCOES_CAMPO[c].filter(function (v) { return v !== "pluperfect"; })
+          .map(function (v) { return [v, _(N.ROTULO_FLEXAO[v])]; })).forEach(function (o) {
+          var e = document.createElement("option"); e.value = o[0]; e.textContent = o[1]; sel.appendChild(e);
+        });
+        lb.appendChild(sel);
+      }
+      cx.appendChild(lb);
+    });
+    $("b-forma-tabela").hidden = true;
+    pintarForma();
+    if (!toque) $("fm-lema").focus();
+  }
+  function respostasForma() {
+    var r = {};
+    N.camposForma(formaAtual.item).forEach(function (c) {
+      var el = $("fm-" + c), v = el.value;
+      if (c === "lema") { v = v.normalize("NFC").trim(); if (cfg.sigma && /σ$/.test(v)) { v = v.replace(/σ$/, "ς"); el.value = v; el.dataset.anterior = v; } }
+      r[c] = v || (c === "lema" ? "" : null);
+    });
+    return r;
+  }
+  function conferirFormaAtual() {
+    if (!formaAtual) return;
+    formaAtual.respostas = respostasForma();
+    formaAtual.resultado = N.corrigirForma(formaAtual.item, formaAtual.respostas, _);
+    registrarForma(true);
+    pintarForma();
+  }
+  function registrarForma(trocar) {
+    var fa = formaAtual;
+    if (!fa || !fa.resultado || (fa.registrado && !trocar)) return;
+    var f = {}, c = 0, n = 0;
+    Object.keys(fa.resultado.campos).forEach(function (k) {
+      if (String(fa.respostas[k] || "").trim()) { var ok = fa.resultado.campos[k][0] ? 1 : 0; f[k] = [ok, 1]; c += ok; n++; }
+    });
+    if (!n) return;
+    var o = fa.item.leituras[fa.resultado.leitura].origem;
+    var s = o[0] === "decl" ? decl.nomes[o[1]].subtipo : conj.tabelas[o[1]].tipo;
+    fa.registrado = true;
+    registrar({ t: "forma", id: fa.id, i: fa.item.forma, s: s, c: c, n: n, f: f });
+  }
+  function pintarForma() {
+    var fa = formaAtual, fb = $("forma-fb");
+    if (!fa) return;
+    var res = fa.resultado;
+    N.camposForma(fa.item).forEach(function (c) {
+      var el = $("fm-" + c);
+      el.className = res && String(fa.respostas[c] || "").trim() ? (res.campos[c][0] ? "certo" : "errado") : "";
+    });
+    if (!res) { fb.textContent = _("Escolha as respostas e clique em Conferir."); return; }
+    var mostrar = fa.revelado || Object.keys(res.campos).every(function (c) { return res.campos[c][0]; });
+    var l = [Object.keys(res.campos).map(function (c) {
+      var ok = res.campos[c][0];
+      return (ok ? "✓ " : "✗ ") + _(N.ROTULO_CAMPO[c]) + (ok || mostrar ? ": " + res.campos[c][1] : "");
+    }).join("  ·  ")].concat(res.notas);
+    if (mostrar && res.outras.length) l.push(_("Também pode ser:") + " " + res.outras.join("; ") + ".");
+    var certos = Object.keys(res.campos).filter(function (c) { return res.campos[c][0]; }).length;
+    l.push(_("Acertos: {c} de {t} respostas").replace("{c}", certos).replace("{t}", Object.keys(res.campos).length));
+    fb.textContent = l.join("\n");
+    $("b-forma-tabela").hidden = !mostrar;
+  }
+  function verTabelaForma() {
+    var fa = formaAtual;
+    if (!fa || !fa.resultado) return;
+    var o = fa.item.leituras[fa.resultado.leitura].origem;
+    if (o[0] === "decl") {
+      mostrarAbaEx("decl"); registrarTabela("decl");
+      $("sel-decl").value = ""; cfg.declFiltro = ""; salvarCfg();
+      declAtual = o[1];
+      var n = decl.nomes[o[1]], sig = significado(n.lema);
+      $("decl-nome").textContent = N.cabecalhoDeclinacao(n, _);
+      $("decl-info").textContent = (sig ? sig + "  ·  " : "") + _(decl.subtipos[n.subtipo].rotulo);
+      limparDecl();
+    } else {
+      mostrarAbaEx("conj"); registrarTabela("conj");
+      $("sel-conj-grupo").value = ""; $("sel-conj-tempo").value = ""; cfg.conjGrupo = cfg.conjTempo = ""; salvarCfg();
+      conjAtual = o[1];
+      var t = conj.tabelas[o[1]];
+      $("conj-nome").textContent = N.cabecalhoConjugacao(t, conj, _);
+      $("conj-info").textContent = significado(t.verbo);
+      limparConj();
+    }
+  }
+  $("sel-formas").onchange = proximaForma;
+  $("b-prox-forma").onclick = proximaForma;
+  $("b-forma-conferir").onclick = conferirFormaAtual;
+  $("b-forma-respostas").onclick = function () { if (!formaAtual) return; conferirFormaAtual(); formaAtual.revelado = true; pintarForma(); };
+  $("b-forma-tabela").onclick = verTabelaForma;
+
+  // --- vocabulário: cartões com revisão espaçada ---
+  var baralhos = [], vocabFila = [], vocabAtual = null, vocabVirado = false;
+  function montarBaralhos() {
+    var sel = $("sel-baralho"); sel.textContent = "";
+    baralhos.map(function (b) { return [b.id, _(b.rotulo)]; }).concat([["meus", _("Minhas palavras")]]).forEach(function (o) {
+      var e = document.createElement("option"); e.value = o[0]; e.textContent = o[1]; sel.appendChild(e);
+    });
+    sel.value = cfg.vocabBaralho || "nt";
+    $("b-vocab-mais").textContent = _("Mais {n} palavras novas").replace("{n}", N.NOVAS_POR_DIA);
+  }
+  function lemasBaralho() {
+    var k = $("sel-baralho").value || "nt";
+    if (k === "meus") return (cfg.vocabMeus || []).map(function (l) { return l.normalize("NFC"); });
+    var b = baralhos.filter(function (x) { return x.id === k; })[0];
+    return b ? b.lemas : [];
+  }
+  function novasRestantes() {
+    var hoje = N.hojeIso();
+    if (!cfg.vocabDia || cfg.vocabDia.d !== hoje) cfg.vocabDia = { d: hoje, novas: 0, limite: N.NOVAS_POR_DIA };
+    return Math.max(0, cfg.vocabDia.limite - cfg.vocabDia.novas);
+  }
+  function comecarVocab() {
+    cfg.vocabBaralho = $("sel-baralho").value; cfg.vocab = cfg.vocab || {};
+    vocabFila = N.cartoesDoDia(lemasBaralho(), cfg.vocab, N.hojeIso(), novasRestantes());
+    salvarCfg();
+    proximoVocab();
+  }
+  function proximoVocab() { vocabAtual = vocabFila.length ? vocabFila[0] : null; vocabVirado = false; pintarVocab(); }
+  function verbeteDe(lema) {
+    return dic ? dic.buscarExato(lema).map(function (x) { return x[0]; }).filter(function (v) { return v.lema.normalize("NFC") === lema.normalize("NFC"); })[0] : null;
+  }
+  function responderVocabAtual(lembrou) {
+    var lema = vocabAtual;
+    if (!lema || !vocabVirado) return;
+    var hoje = N.hojeIso();
+    cfg.vocab = cfg.vocab || {};
+    if (!cfg.vocab[lema]) { novasRestantes(); cfg.vocabDia.novas++; }
+    cfg.vocab[lema] = N.responderVocab(cfg.vocab[lema], lembrou, hoje);
+    vocabFila.shift();
+    if (!lembrou) vocabFila.push(lema);
+    registrar({ t: "vocab", i: lema, s: $("sel-baralho").value, c: lembrou ? 1 : 0, n: 1 });
+    proximoVocab();
+  }
+  function pintarVocab() {
+    var lemas = lemasBaralho(), r = N.resumoVocab(lemas, cfg.vocab || {}, N.hojeIso());
+    $("vocab-resumo").textContent = _("Para revisar hoje: {h} · novas: {n} · aprendidas: {a} de {t}")
+      .replace("{h}", r.hoje).replace("{n}", r.novas).replace("{a}", r.aprendidas).replace("{t}", r.total);
+    ["b-vocab-ver", "b-vocab-nao", "b-vocab-sim", "b-vocab-mais"].forEach(function (id) { $(id).hidden = true; });
+    var verso = $("vocab-verso"); verso.textContent = "";
+    if (!vocabAtual) {
+      $("vocab-lema").textContent = ""; $("vocab-gram").textContent = "";
+      var p = document.createElement("p");
+      if (!lemas.length) p.textContent = _("Ainda não há palavras aqui. No dicionário, abra uma palavra e clique em “Pôr no meu vocabulário”.");
+      else { p.textContent = _("Por hoje é só! Volte amanhã para revisar."); $("b-vocab-mais").hidden = !r.novas; }
+      verso.appendChild(p);
+      return;
+    }
+    var v = verbeteDe(vocabAtual);
+    $("vocab-lema").textContent = vocabAtual;
+    $("vocab-gram").textContent = v && v.gram ? v.gram : "";
+    if (vocabVirado) {
+      if (v) {
+        var c = document.createElement("p"); c.className = "info"; c.textContent = v.classe + "  ·  " + N.transliterar(vocabAtual); verso.appendChild(c);
+        var ol = document.createElement("ol");
+        v.significados.slice(0, 4).forEach(function (sg) { var li = document.createElement("li"); li.textContent = sg; ol.appendChild(li); });
+        verso.appendChild(ol);
+        if (v.exemplo) { var ex = document.createElement("p"); ex.className = "info"; ex.textContent = _("Exemplo:") + " " + v.exemplo; verso.appendChild(ex); }
+      }
+      $("b-vocab-nao").hidden = false; $("b-vocab-sim").hidden = false;
+    } else $("b-vocab-ver").hidden = false;
+  }
+  $("sel-baralho").onchange = comecarVocab;
+  $("b-vocab-ver").onclick = function () { if (vocabAtual) { vocabVirado = true; pintarVocab(); } };
+  $("b-vocab-nao").onclick = function () { responderVocabAtual(false); };
+  $("b-vocab-sim").onclick = function () { responderVocabAtual(true); };
+  $("b-vocab-mais").onclick = function () { novasRestantes(); cfg.vocabDia.limite += N.NOVAS_POR_DIA; comecarVocab(); };
+  document.addEventListener("keydown", function (e) {  // espaço vira; 1 = não lembrei; 2 = lembrei
+    if (!$("d-exercicios").open || $("sec-vocab").hidden || !vocabAtual) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key === " " && !vocabVirado) { e.preventDefault(); vocabVirado = true; pintarVocab(); }
+    else if (vocabVirado && (e.key === "1" || e.key === "2")) { e.preventDefault(); responderVocabAtual(e.key === "2"); }
+  });
+  function atualizarBVocab() {
+    var b = $("b-vocab-meu"), dentro = selecionado && (cfg.vocabMeus || []).indexOf(selecionado.lema.normalize("NFC")) >= 0;
+    b.disabled = !selecionado;
+    b.textContent = dentro ? _("Tirar do meu vocabulário") : _("Pôr no meu vocabulário");
+  }
+  $("b-vocab-meu").onclick = function () {
+    if (!selecionado) return;
+    var l = selecionado.lema.normalize("NFC"), meus = cfg.vocabMeus || [], i = meus.indexOf(l);
+    if (i >= 0) meus.splice(i, 1); else meus.push(l);
+    cfg.vocabMeus = meus; salvarCfg(); atualizarBVocab();
+  };
+
+  // --- lista de vocabulário do texto ---
+  var listaVocab = [];
+  function montarOrdensLista() {
+    var sel = $("sel-lista-ordem"); sel.textContent = "";
+    [["texto", _("Ordem do texto")], ["alfabetica", _("Ordem alfabética")]].forEach(function (o) {
+      var e = document.createElement("option"); e.value = o[0]; e.textContent = o[1]; sel.appendChild(e);
+    });
+    sel.value = cfg.listaOrdem || "texto";
+    $("op-lista-comuns").checked = !!cfg.listaSemComuns;
+  }
+  function desenharLista() {
+    cfg.listaOrdem = $("sel-lista-ordem").value; cfg.listaSemComuns = $("op-lista-comuns").checked; salvarCfg();
+    var t = ta.value.normalize("NFC"), itens = t.trim() && dic ? N.analiseGramatical(t, dic, td) : [];
+    listaVocab = N.listaVocabulario(itens, cfg.listaOrdem, cfg.listaSemComuns);
+    var corpo = $("lista-corpo"); corpo.textContent = "";
+    if (!listaVocab.length) {
+      var p0 = document.createElement("p"); p0.className = "info";
+      p0.textContent = _("Escreva ou cole um texto em grego na área de escrita, e a lista aparece aqui."); corpo.appendChild(p0);
+    }
+    listaVocab.forEach(function (g) {
+      var p = document.createElement("p"), l = document.createElement("span");
+      l.className = "lema"; l.lang = "grc"; l.textContent = g.lema; p.appendChild(l);
+      if (g.gram) { var gr = document.createElement("span"); gr.className = "gram"; gr.lang = "grc"; gr.textContent = ", " + g.gram; p.appendChild(gr); }
+      if (g.achado) {
+        var c = document.createElement("span"); c.className = "info"; c.textContent = "  " + g.classe; p.appendChild(c);
+        var sg = document.createElement("span"); sg.className = "sig"; sg.textContent = g.significados.join("; "); p.appendChild(sg);
+      } else {
+        var f0 = document.createElement("span"); f0.className = "sig falta"; f0.textContent = _("(não está no dicionário)"); p.appendChild(f0);
+      }
+      var sg0 = function (x) { return x.toLowerCase().normalize("NFD").replace(/\u0300/g, "\u0301"); };
+      var formas = g.formas.filter(function (f) { return sg0(f) !== sg0(g.lema); });
+      if (formas.length || g.vezes > 1) {
+        var ft = document.createElement("span"); ft.className = "info formas";
+        if (formas.length) {
+          ft.appendChild(document.createTextNode(_("no texto:") + " "));
+          var fg = document.createElement("span"); fg.lang = "grc"; fg.textContent = formas.join(", "); ft.appendChild(fg);
+        }
+        if (g.vezes > 1) ft.appendChild(document.createTextNode("  ×" + g.vezes));
+        p.appendChild(ft);
+      }
+      corpo.appendChild(p);
+    });
+    $("lista-info").textContent = _("{n} palavras diferentes ({t} no texto)").replace("{n}", listaVocab.length).replace("{t}", itens.length);
+  }
+  $("b-lista").onclick = function () { montarOrdensLista(); desenharLista(); abrir("d-lista"); };
+  $("sel-lista-ordem").onchange = desenharLista;
+  $("op-lista-comuns").onchange = desenharLista;
+  $("b-lista-copiar").onclick = function () {
+    var t = N.textoListaVocabulario(listaVocab, _);
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () {
+      avisar(_("Lista copiada para a área de transferência."));
+    }, function () { prompt("", t); });
+  };
+  $("b-lista-csv").onclick = function () {
+    var esc = function (x) { x = String(x); return /[;"\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    var linhas = [[_(N.ROTULO_CAMPO.lema), "gram", _(N.ROTULO_CAMPO.classe), _("Significados"), _("no texto:").replace(/[:：]\s*$/, ""), "×"]]
+      .concat(listaVocab.map(function (g) { return [g.lema, g.gram, g.classe, g.significados.join("; "), g.formas.join(", "), g.vezes]; }));
+    var blob = new Blob(["\ufeff" + linhas.map(function (l) { return l.map(esc).join(";"); }).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "vocabulario.csv";
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  };
+  $("b-lista-vocab").onclick = function () {
+    var meus = cfg.vocabMeus || [], n = 0;
+    listaVocab.forEach(function (g) { if (g.achado && meus.indexOf(g.lema) < 0) { meus.push(g.lema); n++; } });
+    cfg.vocabMeus = meus; salvarCfg(); atualizarBVocab();
+    avisar(_("{n} palavras postas em “Minhas palavras” (aba Vocabulário).").replace("{n}", n));
+  };
+
+  // --- histórico de progresso (guardado no navegador) ---
+  function registrar(entrada) {
+    cfg.historico = N.registrarHistorico(cfg.historico, entrada);
+    salvarCfg();
+    if (!$("sec-prog").hidden && $("d-exercicios").open) desenharProgresso();
+  }
+  function registrarTabela(qual) {  // uma tentativa por tabela, com alguma casa respondida
+    var res, entrada;
+    if (qual === "decl") {
+      if (declAtual === null || declRegistrado) return;
+      var n = decl.nomes[declAtual]; res = declRes;
+      entrada = { t: "decl", i: n.lema, s: n.subtipo };
+    } else {
+      if (conjAtual === null || conjRegistrado) return;
+      var tab = conj.tabelas[conjAtual]; res = conjRes;
+      entrada = { t: "conj", i: N.chaveConjugacao(tab), s: tab.tipo };
+    }
+    var resp = [];
+    for (var k = 0; k < res.length; k++) if (res[k]) resp.push(k);
+    if (!resp.length) return;
+    if (qual === "decl") declRegistrado = true; else conjRegistrado = true;
+    entrada.c = resp.filter(function (k) { return N.valeComoCerto(res[k]); }).length;
+    entrada.n = resp.length;
+    entrada.e = resp.filter(function (k) { return !N.valeComoCerto(res[k]); });
+    entrada.ok = resp.filter(function (k) { return N.valeComoCerto(res[k]); });
+    registrar(entrada);
+  }
+  function rotuloFraco(f) {
+    var k;
+    if (f.cat === "caso") return _("Casos") + ": " + _(N.ROTULO_FLEXAO[f.chave] || f.chave);
+    if (f.cat === "vocab") return _("Vocabulário") + ": " + f.chave;
+    if (f.cat === "decl") return decl && decl.subtipos[f.chave] ? _(decl.subtipos[f.chave].rotulo) : f.chave;
+    if (f.cat === "conj") return _("Conjugações") + ": " + (conj && conj.tipos[f.chave] ? _(conj.tipos[f.chave].rotulo) : f.chave);
+    if (f.cat === "decl_casa") { k = +f.chave; return _("Declinações") + ": " + _(N.ROTULO_FLEXAO[N.LINHAS_CASOS[k % 5]]) + " " + _(N.ROTULO_FLEXAO[k < 5 ? "singular" : "plural"]); }
+    if (f.cat === "conj_casa") { k = +f.chave; return _("Conjugações") + ": " + _(N.PESSOAS_CONJUGACAO[k % 3]) + " " + _(N.ROTULO_FLEXAO[k < 3 ? "singular" : "plural"]); }
+    if (f.cat === "prova" || f.cat === "forma") return _(f.cat === "prova" ? "Prova" : "Identificar formas") + ": " + _(N.ROTULO_CAMPO[f.chave] || f.chave);
+    return f.chave;
+  }
+  function rotuloEntrada(h) {  // [tipo, item em grego, complemento]
+    var nome = "";
+    N.TIPOS_HISTORICO.forEach(function (t) { if (t[0] === h.t) nome = _(t[1]); });
+    if (h.t === "caso") return [nome, "", _(N.ROTULO_FLEXAO[h.i] || h.i || "")];
+    if (h.t === "vocab") return [nome, h.i || "", ""];
+    if (h.t === "conj") {
+      var p = (h.i || "").split("|"), rot = conj && conj.tipos[p[1]];
+      return [nome, p[0], rot ? " — " + _(rot.rotulo) : ""];
+    }
+    return [nome, h.i || "", ""];
+  }
+  function desenharProgresso() {
+    var corpo = $("prog-corpo"), hist = cfg.historico || [], r = N.resumoHistorico(hist);
+    var pct = function (c, n) { return n ? Math.round(100 * c / n) + "%" : "—"; };
+    var dm = function (d) { return d.slice(8, 10) + "/" + d.slice(5, 7); };
+    corpo.textContent = "";
+    function titulo(t) { var h = document.createElement("h3"); h.textContent = t; corpo.appendChild(h); }
+    function linha(partes, cls) {
+      var p = document.createElement("p"); if (cls) p.className = cls;
+      partes.forEach(function (x) {
+        if (typeof x === "string") p.appendChild(document.createTextNode(x));
+        else { var sp = document.createElement("span"); sp.className = x[1]; sp.textContent = x[0]; if (x[2]) sp.lang = x[2]; p.appendChild(sp); }
+      });
+      corpo.appendChild(p); return p;
+    }
+    titulo(_("Já feito"));
+    [[_("Frases prontas"), frasesTreino.filter(function (f) { return (cfg.treinoFeitas || []).indexOf(f.grego) >= 0; }).length, frasesTreino.length],
+     [_("Declinações completas"), (cfg.declFeitos || []).length, decl ? decl.nomes.length : 0],
+     [_("Conjugações completas"), (cfg.conjFeitos || []).length, conj ? conj.tabelas.length : 0],
+     [_("Provas sem erros"), (cfg.provaFeitas || []).length, null],
+     [_("Palavras aprendidas"), Object.keys(cfg.vocab || {}).filter(function (l) { return cfg.vocab[l].caixa >= N.CAIXA_APRENDIDA; }).length, null]].forEach(function (x) {
+      linha([x[0] + ": " + x[1] + (x[2] === null ? "" : " " + _("de {t}").replace("{t}", x[2]))]);
+    });
+    titulo(_("Acertos"));
+    if (!hist.length) linha([_("Ainda não há exercícios no histórico. Faça o exercício de casos, uma tabela ou uma prova, e o seu progresso aparece aqui.")], "info");
+    N.TIPOS_HISTORICO.forEach(function (t) {
+      var tot = r.total[t[0]], sem = r.semana[t[0]];
+      if (!tot.n) return;
+      var partes = [_(t[1]) + ": " + pct(tot.c, tot.n) + " (" + _("{c} de {n} respostas").replace("{c}", tot.c).replace("{n}", tot.n) + ")"];
+      if (sem.n && sem.n !== tot.n) partes.push([" · " + _("últimos 7 dias: {p}").replace("{p}", pct(sem.c, sem.n)), "info"]);
+      linha(partes);
+    });
+    if (hist.length) {
+      titulo(_("Últimos 14 dias"));
+      var maior = Math.max.apply(null, r.dias.map(function (d) { return d[2]; }).concat([1]));
+      var gr = document.createElement("div"); gr.className = "prog-dias";
+      r.dias.forEach(function (d) {
+        var col = document.createElement("div"), barra = document.createElement("div"), rot = document.createElement("span");
+        col.className = "prog-dia"; col.title = dm(d[0]) + (d[2] ? " · " + d[2] + " · " + pct(d[1], d[2]) : "");
+        barra.className = "prog-barra"; barra.style.height = Math.round(100 * d[2] / maior) + "%";
+        rot.textContent = d[0].slice(8, 10);
+        col.appendChild(barra); col.appendChild(rot); gr.appendChild(col);
+      });
+      corpo.appendChild(gr);
+    }
+    if (r.fracos.length) {
+      titulo(_("Para revisar"));
+      r.fracos.forEach(function (f) {
+        linha(["• " + rotuloFraco(f) + ": " + pct(f.c, f.n) + " (" + _("{c} de {n}").replace("{c}", f.c).replace("{n}", f.n) + ")"]);
+      });
+    }
+    if (r.recentes.length) {
+      titulo(_("Últimos exercícios"));
+      r.recentes.forEach(function (h) {
+        var x = rotuloEntrada(h);
+        linha([dm(h.d || "") + "  " + x[0] + " · ", [x[1], "", "grc"], x[2],
+               [" · " + _("{c} de {n}").replace("{c}", h.c || 0).replace("{n}", h.n || 0), "info"]]);
+      });
+    }
+  }
+  $("b-apagar-hist").onclick = function () {
+    if (!(cfg.historico || []).length) return;
+    if (!confirm(_("Apagar todo o histórico de exercícios? As tabelas e frases já feitas continuam marcadas."))) return;
+    cfg.historico = []; salvarCfg(); desenharProgresso();
+  };
+
+  // --- abas e modo prova ---
+  var prova = null, ABAS_EX = ["decl", "conj", "formas", "vocab", "prova", "prog"];
+  function mostrarAbaEx(aba) {
+    if (ABAS_EX.indexOf(aba) < 0) aba = "decl";
+    cfg.abaEx = aba; salvarCfg();
+    ABAS_EX.forEach(function (a) {
+      $("sec-" + a).hidden = aba !== a;
+      $("aba-" + a).setAttribute("aria-selected", aba === a);
+    });
+    if (aba === "prova" && !prova) novaProva();
+    if (aba === "conj" && conjAtual === null) proximaConj(true);
+    if (aba === "formas" && formaAtual === null) proximaForma();
+    if (aba === "vocab") comecarVocab();
+    if (aba === "prog") { registrarTabela("decl"); registrarTabela("conj"); registrarForma(); desenharProgresso(); }
+  }
+  ABAS_EX.forEach(function (a) { $("aba-" + a).onclick = function () { mostrarAbaEx(a); }; });
   function montarFontesProva() {
     var sel = $("sel-prova"), v = sel.value || String(cfg.provaFonte || 1); sel.textContent = "";
     N.ROTULOS_NIVEIS_TREINO.forEach(function (r, k) { var o = document.createElement("option"); o.value = k + 1; o.textContent = _(r); sel.appendChild(o); });
@@ -859,7 +1447,7 @@
     }
     var itens = texto && dic ? N.analiseGramatical(texto, dic, td) : [];
     prova = { texto: texto, itens: itens, perguntas: itens.length ? N.montarProva(itens, texto) : [], indice: atual,
-              modelo: modelo, ref: ref, resultados: null };
+              modelo: modelo, ref: ref, resultados: null, id: Date.now() };
     desenharProva();
   }
   function desenharProva() {
@@ -926,7 +1514,7 @@
   }
   function corrigirProva() {
     if (!prova || !prova.perguntas.length) return;
-    var certos = 0, total = 0;
+    var certos = 0, total = 0, campos = {};
     prova.perguntas.forEach(function (p) {
       var resp = {};
       if (p.tipo === "morf") { resp.classe = $("pv-" + p.numero + "-classe").value; resp.lema = $("pv-" + p.numero + "-lema").value; }
@@ -937,6 +1525,9 @@
       var partes = [];
       Object.keys(res).forEach(function (c, k) {
         total++; if (res[c][0]) certos++;
+        if (String(resp[c] || "").trim()) {  // no histórico, só os campos respondidos
+          campos[c] = campos[c] || [0, 0]; campos[c][1]++; if (res[c][0]) campos[c][0]++;
+        }
         fb.appendChild(document.createTextNode((k ? "  ·  " : "") + (res[c][0] ? "✓ " : "✗ ") + _(N.ROTULO_CAMPO[c]) + ": "));
         if (c === "lema" && !res[c][0] && (resp.lema || "").trim()) {  // o lema certo, com o que faltou em vermelho
           var sp = document.createElement("span"); sp.lang = "grc";
@@ -954,6 +1545,10 @@
       n2.textContent = _("Compare com a sua: o sentido importa mais que as palavras exatas."); m.appendChild(n2);
     }
     $("prova-placar").textContent = _("Acertos: {c} de {t} respostas").replace("{c}", certos).replace("{t}", total);
+    var txt = Array.from(prova.texto), curto = txt.length <= 40 ? prova.texto : txt.slice(0, 39).join("").trimEnd() + "…";
+    var hc = 0, hn = 0;
+    Object.keys(campos).forEach(function (c) { hc += campos[c][0]; hn += campos[c][1]; });
+    if (hn) registrar({ t: "prova", id: prova.id, i: curto, c: hc, n: hn, f: campos });
     if (certos === total && prova.indice !== null) {
       cfg.provaFeitas = cfg.provaFeitas || [];
       if (cfg.provaFeitas.indexOf(prova.texto) < 0) { cfg.provaFeitas.push(prova.texto); salvarCfg(); }
@@ -965,7 +1560,7 @@
   $("sel-decl").onchange = function () { proximoNome(true); };
   $("b-prox-nome").onclick = function () { proximoNome(false); };
   $("b-decl-conferir").onclick = function () { for (var k = 0; k < 10; k++) conferirCelula(k); };
-  $("b-decl-respostas").onclick = function () { for (var k = 0; k < 10; k++) conferirCelula(k); declRevelado = true; pintarDecl(); };
+  $("b-decl-respostas").onclick = function () { for (var k = 0; k < 10; k++) conferirCelula(k); registrarTabela("decl"); declRevelado = true; pintarDecl(); };
   $("b-decl-limpar").onclick = limparDecl;
   function destacarLigacoes(i) {  // acende as palavras ligadas (grupo, complemento, sujeito)
     spansAnal.forEach(function (sp) { sp.classList.remove("lig"); });
@@ -1188,6 +1783,7 @@
   function mostrarVerbete(v, consulta) {
     selecionado = v;
     $("b-editar").disabled = false;
+    atualizarBVocab();
     document.querySelectorAll("#resultados li").forEach(function (li) { li.classList.toggle("sel", li._v === v); });
     var a = $("verbete"); a.textContent = "";
     function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; a.appendChild(e); return e; }
@@ -1260,7 +1856,7 @@
   $("b-v-excluir").onclick = function () {
     if (!lemaEditado || !confirm(fmt(_("Excluir “{lema}” do seu dicionário?"), { lema: lemaEditado }))) return;
     dic.excluirPessoal(lemaEditado); gravarMeus();
-    $("d-verbete").close(); $("verbete").textContent = ""; selecionado = null; $("b-editar").disabled = true;
+    $("d-verbete").close(); $("verbete").textContent = ""; selecionado = null; $("b-editar").disabled = true; atualizarBVocab();
     buscar(); atualizarPaineis();
   };
 
@@ -1443,6 +2039,7 @@
   cfg.idioma = idiomaInicial();
   aplicarTema(); aplicarTamanho(); aplicarModoTeclado();
   try { ta.value = localStorage.getItem("ploion_texto") || ""; } catch (e) {}
+  especiaisAntes = N.acharEspecial(ta.value).length;  // o texto guardado não reabre a mensagem
   Promise.all([
     fetch("dados/dicionario_grego.json").then(function (r) { return r.json(); }),
     fetch("dados/expressoes_gregas.json").then(function (r) { return r.json(); }),
