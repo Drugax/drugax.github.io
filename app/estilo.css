@@ -44,7 +44,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .escrita { display: contents; }
 .ferramentas { order: 1; display: flex; gap: 6px; padding: 6px 10px 0; flex-wrap: nowrap; overflow-x: auto; }
-.ferramentas button, .acoes-dic button, .menu-botoes button, .form-botoes button, #b-pix, #b-rapido-ver, .tamanhos button, .com-botao button {
+.ferramentas button, .acoes-dic button, #b-recomecar, #b-exercicios, .barra-treino button, .abas-ex button, .menu-botoes button, .form-botoes button, #b-pix, #b-rapido-ver, .tamanhos button, .com-botao button {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; background: var(--superficie);
   border: 1px solid var(--linha); border-radius: 8px; padding: 5px 10px; font-size: 14px; }
 .ferramentas img, .abas img, .linha-op img, .menu-botoes img { width: 18px; height: 18px; }
@@ -221,6 +221,8 @@ dialog::backdrop { background: rgba(10,20,32,.55); }
 .selo.s-dative { background: var(--s-dative-bg); color: var(--s-dative-fg); }
 .selo.s-accusative { background: var(--s-accusative-bg); color: var(--s-accusative-fg); }
 .selo.s-vocative { background: var(--s-vocative-bg); color: var(--s-vocative-fg); }
+.selo.s-vazio { background: var(--s-vazio-bg); color: var(--s-vazio-fg); font-weight: 600; font-style: italic; }
+.pa.lig { background: var(--g-ligacao); border-radius: 4px; box-shadow: 0 0 0 2px var(--g-ligacao); }
 .g-artigo { color: var(--g-artigo); } .g-substantivo { color: var(--g-substantivo); }
 .g-adjetivo { color: var(--g-adjetivo); } .g-pronome { color: var(--g-pronome); }
 .g-verbo { color: var(--g-verbo); } .g-adverbio { color: var(--g-adverbio); }
@@ -248,3 +250,82 @@ dialog::backdrop { background: rgba(10,20,32,.55); }
 .paradigma td.marcado { background: var(--expr); font-weight: 700; }
 .paradigma td.vazio { color: var(--suave); }
 .tabela-rolagem { overflow-x: auto; }
+
+/* exercício de casos */
+.barra-ex { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font: 14px var(--sans); }
+.linha-ex { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.barra-treino { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 8px; font: 14px var(--sans); }
+.barra-treino select { font: inherit; padding: 4px 8px; max-width: 100%; border-radius: 8px; border: 1px solid var(--linha); background: var(--superficie); color: var(--texto); }
+.fb-ex .treino { display: block; margin-top: 6px; }
+.fb-ex .treino-trad { display: block; margin-top: 4px; font-style: italic; }
+.selo.s-pergunta { background: var(--s-pergunta-bg); color: var(--s-pergunta-fg); }
+.fb-ex { font: 14px/1.45 var(--sans); margin-top: 10px; padding: 8px 12px; border-radius: 8px;
+         background: var(--superficie); border: 1px solid var(--linha); white-space: pre-line; }
+.escolha-caso { position: fixed; z-index: 30; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px;
+                background: var(--superficie); border: 1px solid var(--linha); border-radius: 10px;
+                box-shadow: 0 4px 14px rgba(0,0,0,.25); font: 14px var(--sans); }
+.escolha-caso button { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--linha); background: var(--fundo); }
+.escolha-caso button:hover { background: var(--ouro); color: #000; }
+
+/* exercício de declinação */
+.decl-nome { font: 700 24px var(--grego); color: var(--azul); margin: 14px 0 0; }
+.decl-info { font: 14px var(--sans); opacity: .8; margin: 2px 0 10px; }
+.decl-tabela { border-collapse: collapse; font: 14px var(--sans); }
+.decl-tabela th { font-weight: 600; text-align: left; padding: 2px 6px 6px; }
+.decl-tabela th.caso { text-align: right; font-weight: 400; padding-right: 10px; }
+.decl-tabela td { padding: 3px 4px; vertical-align: top; }
+.decl-tabela input { width: 9.5em; font: 18px var(--grego); padding: 4px 8px; border-radius: 8px;
+  border: 1px solid var(--linha); background: var(--superficie); color: var(--texto); }
+.decl-tabela input.certo { background: #cdeccf; color: #123d17; border-color: #8cc890; }
+.decl-tabela input.acento { background: #ffe58a; color: #5c4300; border-color: #d9b94a; }
+.decl-tabela input.errado { background: #ffd3d3; color: #5e1212; border-color: #e09a9a; }
+.decl-tabela .marca { display: block; font: 600 13px var(--sans); color: var(--texto); padding: 2px 4px 0; }
+.decl-tabela .marca[hidden] { display: none; }
+.decl-tabela .marca .resp { font: 15px var(--grego); }
+#decl-fb { white-space: pre-line; }
+
+/* exercícios: abas e prova */
+dialog.exercicios { width: min(640px, calc(100vw - 20px)); }
+.abas-ex { display: flex; gap: 6px; margin-bottom: 10px; }
+.abas-ex button[aria-selected="true"] { background: var(--diac); border-color: var(--ouro); font-weight: 600; }
+.prova-texto { font: 22px/1.6 var(--grego); margin: 12px 0 4px; }
+.prova-texto u { text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.prova-texto sup { font: 700 12px var(--sans); color: var(--ouro); margin-left: 1px; }
+.prova-ref { display: block; font: 13px var(--sans); opacity: .75; margin-top: 2px; }
+.prova-perguntas { padding-left: 1.4em; margin: 10px 0; font: 14px var(--sans); }
+.prova-perguntas li { margin-bottom: 14px; }
+.prova-perguntas .enunciado { font-weight: 600; margin-bottom: 6px; }
+.prova-perguntas .enunciado b { font: 600 17px var(--grego); }
+.prova-campos { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.prova-campos label { display: inline-flex; align-items: center; gap: 4px; }
+.prova-campos select, .prova-campos input { font: inherit; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--linha); background: var(--superficie); color: var(--texto); }
+.prova-campos input { font: 17px var(--grego); width: 8.5em; }
+.prova-campos .certo { background: #cdeccf; color: #123d17; border-color: #8cc890; }
+.prova-campos .errado { background: #ffd3d3; color: #5e1212; border-color: #e09a9a; }
+.prova-perguntas textarea { width: 100%; min-height: 4em; font: 15px var(--sans); padding: 6px 8px; border-radius: 8px; border: 1px solid var(--linha); background: var(--superficie); color: var(--texto); box-sizing: border-box; }
+.prova-fb { margin-top: 6px; font-size: 13px; }
+.prova-fb .nota { display: block; opacity: .8; margin-top: 2px; }
+.prova-modelo { margin-top: 6px; font-weight: 600; color: var(--verde, #2d6a2d); }
+
+/* exercícios no celular: tabela e menus cabem na largura */
+.decl-tabela { width: 100%; max-width: 30em; table-layout: fixed; }
+.decl-tabela th.caso { width: 6.5em; }
+.decl-tabela input { width: 100%; box-sizing: border-box; min-width: 0; }
+.barra-treino .linha-ex { min-width: 0; max-width: 100%; }
+.barra-treino select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+@media (max-width: 520px) {
+  .barra-treino .linha-ex { flex-wrap: wrap; }
+  .barra-treino select { width: 100%; }
+  .decl-tabela th.caso { width: 5.2em; font-size: 12px; padding-right: 4px; }
+  .decl-tabela input { font-size: 16px; padding: 4px 6px; }
+  .prova-campos label { flex-wrap: wrap; }
+  .prova-texto { font-size: 20px; }
+}
+.erro-letra { color: #c00000; text-decoration: underline; text-decoration-thickness: 2px; font-weight: 700; }
+[data-tema="escuro"] .erro-letra { color: #ff8a80; }
+
+/* apoio: a foto da feijoada */
+.foto-feijoada { margin: 4px 0 12px; text-align: center; }
+.foto-feijoada img { width: 100%; max-width: 380px; height: auto; border-radius: 12px; display: block; margin: 0 auto;
+  box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.foto-feijoada figcaption { font: 13px/1.4 var(--sans); opacity: .8; margin-top: 6px; }

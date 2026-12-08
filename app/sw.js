@@ -1,11 +1,13 @@
 /* Ploion — service worker: guarda o app no aparelho para funcionar sem internet.
    A versão muda sozinha quando qualquer arquivo muda (gerada por montar_sw.py). */
-var VERSAO = "ploion-ecac528bf5";
+var VERSAO = "ploion-a28f5d831c";
 var ARQUIVOS = [
   "./",
   "app.js",
   "dados/dicionario_grego.json",
   "dados/expressoes_gregas.json",
+  "dados/frases_treino.json",
+  "dados/idiomas/_catalogo.json",
   "dados/idiomas/ar.json",
   "dados/idiomas/de.json",
   "dados/idiomas/el.json",
@@ -29,6 +31,7 @@ var ARQUIVOS = [
   "icones/escuro.png",
   "icones/expressoes.png",
   "icones/favicon-32.png",
+  "icones/feijoada.jpg",
   "icones/icone-192.png",
   "icones/icone-512.png",
   "icones/idioma.png",

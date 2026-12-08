@@ -62,8 +62,20 @@
       <div class="painel" id="p-analise" role="tabpanel" hidden>
         <details class="legenda-anal" id="det-legenda" open><summary data-t="Legenda"></summary>
           <div id="legenda-anal"></div></details>
+        <div class="barra-ex">
+          <label class="linha-ex"><input type="checkbox" id="op-exercicio" class="chave"><span data-t="Exercício: casos"></span></label>
+          <button type="button" id="b-recomecar" data-t="Recomeçar" hidden></button>
+          <button type="button" id="b-exercicios" data-t="Exercícios…"></button>
+        </div>
+        <div class="barra-treino" id="barra-treino" hidden>
+          <label class="linha-ex"><span data-t="Frases prontas:"></span><select id="sel-nivel"></select></label>
+          <button type="button" id="b-proxima" data-t="Próxima frase"></button>
+          <button type="button" id="b-ver-trad" data-t="Ver tradução"></button>
+        </div>
         <div class="saida analise" id="saida-analise" lang="grc"></div>
-        <p class="nota" data-t="Clique numa palavra para ver a ficha com a tabela."></p>
+        <div class="fb-ex" id="fb-exercicio" hidden></div>
+        <div class="escolha-caso" id="escolha-caso" hidden></div>
+        <p class="nota" data-t="Passe o mouse numa palavra para ver com quais ela se liga; clique para ver a ficha com a tabela."></p>
       </div>
 
       <div class="painel" id="p-dicionario" role="tabpanel" hidden>
@@ -148,11 +160,50 @@
   <div class="acoes-dic"><button type="button" id="b-ficha-dic" data-t="Ver no dicionário"></button></div>
 </dialog>
 
+<!-- exercícios: declinação -->
+<dialog id="d-exercicios" class="folha exercicios">
+  <div class="folha-topo"><h2 data-t="Exercícios"></h2><button type="button" class="fechar" data-fechar>✕</button></div>
+  <div class="abas-ex" role="tablist">
+    <button type="button" role="tab" id="aba-decl" data-t="Declinações"></button>
+    <button type="button" role="tab" id="aba-prova" data-t="Prova"></button>
+  </div>
+  <div id="sec-decl">
+  <div class="barra-treino">
+    <label class="linha-ex"><span data-t="Declinação:"></span><select id="sel-decl"></select></label>
+    <button type="button" id="b-prox-nome" data-t="Próxima palavra"></button>
+  </div>
+  <p class="decl-nome" id="decl-nome" lang="grc"></p>
+  <p class="decl-info" id="decl-info"></p>
+  <table class="decl-tabela" id="decl-tabela"></table>
+  <div class="barra-treino">
+    <button type="button" id="b-decl-conferir" data-t="Conferir"></button>
+    <button type="button" id="b-decl-respostas" data-t="Mostrar respostas"></button>
+    <button type="button" id="b-decl-limpar" data-t="Limpar"></button>
+  </div>
+  <div class="fb-ex" id="decl-fb"></div>
+  </div>
+  <div id="sec-prova" hidden>
+    <div class="barra-treino">
+      <label class="linha-ex"><span data-t="Texto:"></span><select id="sel-prova"></select></label>
+      <button type="button" id="b-nova-prova" data-t="Nova prova"></button>
+    </div>
+    <p class="prova-texto" id="prova-texto" lang="grc"></p>
+    <ol class="prova-perguntas" id="prova-perguntas"></ol>
+    <div class="barra-treino">
+      <button type="button" id="b-corrigir-prova" data-t="Corrigir"></button>
+      <span id="prova-placar"></span>
+    </div>
+  </div>
+</dialog>
+
 <!-- apoio -->
 <dialog id="d-apoio" class="folha">
   <div class="folha-topo"><h2 data-t="Apoie o Ploion"></h2><button type="button" class="fechar" data-fechar>✕</button></div>
   <div class="apoio">
-    <img class="navio pequeno" src="icones/navio.png" alt="">
+    <figure class="foto-feijoada">
+      <img src="icones/feijoada.jpg" width="640" height="488" id="img-feijoada" alt="">
+      <figcaption id="legenda-feijoada"></figcaption>
+    </figure>
     <div id="texto-apoio"></div>
     <div class="formas">
       <div class="forma">
