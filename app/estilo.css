@@ -376,3 +376,30 @@ dialog.especial { width: min(620px, calc(100vw - 20px)); }
 .barra-treino .linha-chk input { flex: none; margin-top: 3px; }
 .lista-vocab p { margin: 10px 0; }
 .decl-tabela input:disabled { background: transparent; border-style: dashed; color: var(--suave); text-align: center; opacity: .7; }
+
+/* 3.5: estudo à vista, explicações e tabela de terminações */
+.ferramentas button.estudo { border-color: var(--ouro); font-weight: 600; }
+@media (max-width: 420px) { .ferramentas button.estudo span { display: inline; } }
+.op-ajuda { font-size: 13px; color: var(--suave); margin-right: 10px; gap: 4px; }
+.ajuda-ex { font-size: 13.5px; line-height: 1.45; color: var(--suave); background: var(--superficie-2);
+            border: 1px solid var(--linha); border-radius: 8px; padding: 8px 10px; margin: 0 0 10px; }
+.ajuda-ex[hidden] { display: none; }
+dialog.terminacoes { width: min(760px, calc(100vw - 20px)); }
+.term-rolagem { overflow-x: auto; }
+.term-tabela { border-collapse: collapse; font: 14px var(--sans); margin: 4px 0 8px; }
+.term-tabela th { font-weight: 600; text-align: center; padding: 4px 6px; vertical-align: bottom; }
+.term-tabela th .ex { display: block; font: 400 15px var(--grego); color: var(--suave); margin-top: 2px; }
+.term-tabela th.caso { text-align: end; font-weight: 400; padding-inline-end: 10px; white-space: nowrap; }
+.term-tabela th.numero { text-align: start; padding-top: 12px; color: var(--azul); }
+.term-tabela td { font: 18px var(--grego); text-align: center; padding: 4px 10px; border: 1px solid var(--linha);
+                  background: var(--superficie); white-space: nowrap; }
+.term-nota { font-size: 14px; line-height: 1.5; margin: 6px 0 0; }
+.term-tabela tr:first-child th:not(:first-child) { width: 8.5em; }
+@media (max-width: 520px) {
+  .term-tabela { font-size: 12.5px; }
+  .term-tabela td { padding: 4px 6px; font-size: 16px; }
+  .term-tabela th.caso, .term-tabela tr:first-child th:first-child {
+    position: sticky; inset-inline-start: 0; background: var(--superficie); z-index: 1; padding-inline-end: 6px; }
+  .term-tabela tr:first-child th:not(:first-child) { width: 6.5em; }
+}
+.term-tabela td, .term-tabela .ex { direction: ltr; unicode-bidi: isolate; }

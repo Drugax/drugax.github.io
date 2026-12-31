@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var N = window.PloionNucleo;
-  var VERSAO = "3.4.0";
+  var VERSAO = "3.5.0";
   var IDIOMAS = [["pt", "Português"], ["en", "English"], ["es", "Español"], ["fr", "Français"],
     ["de", "Deutsch"], ["it", "Italiano"], ["ru", "Русский"], ["zh", "中文"], ["ar", "العربية"],
     ["el", "Ελληνικά"], ["ja", "日本語"], ["ko", "한국어"]];
@@ -49,7 +49,14 @@
   }
 
   // ------------------------------------------------------------ idioma
-  function _(t) { var r = trad.interface[t]; return typeof r === "string" && r ? r : t; }
+  // Em árabe (da direita para a esquerda), trechos gregos como “-η” ou “-σι(ν)” ficam isolados
+  // da direção do texto: sem isso o hífen ia parar do outro lado (“η-”).
+  var GREGO_TRECHO = /-?[\u0370-\u03FF\u1F00-\u1FFF][\u0370-\u03FF\u1F00-\u1FFF\u0300-\u036F()]*/g;
+  function _(t) {
+    var r = trad.interface[t];
+    r = typeof r === "string" && r ? r : t;
+    return cfg.idioma === "ar" && /[\u0370-\u03FF\u1F00-\u1FFF]/.test(r) ? r.replace(GREGO_TRECHO, "\u2066$&\u2069") : r;
+  }
   function td(t) { var r = t && trad.dados[t]; return typeof r === "string" && r ? r : t; }
   function fmt(s, o) { return s.replace(/\{(\w+)\}/g, function (m, k) { return o[k] !== undefined ? o[k] : m; }); }
 
@@ -143,6 +150,12 @@
     document.documentElement.lang = cod === "pt" ? "pt-BR" : cod;
     document.documentElement.dir = cod === "ar" ? "rtl" : "ltr";
     document.querySelectorAll("[data-t]").forEach(function (el) { el.textContent = _(el.getAttribute("data-t")); });
+    $("b-estudar").title = _("Exercícios para estudar: declinações, conjugações, formas, vocabulário, prova e o seu progresso.");
+    $("b-terminacoes").title = _("Tabela das terminações das declinações, por caso, gênero e número.");
+    $("b-decl-term").title = $("b-terminacoes").title;
+    $("op-ajuda-ex").parentNode.title = _("Mostra no alto de cada aba o que fazer nela.");
+    if (typeof mostrarAjudaEx === "function" && decl) mostrarAjudaEx();
+    if ($("d-terminacoes").open) { montarTerminacoes(); mostrarAbaTerm(cfg.abaTerm); }
     document.querySelectorAll(".t-sobre").forEach(function (el) { el.textContent = fmt(_("Sobre o {NOME_APP}"), { NOME_APP: "Ploion" }); });
     document.querySelectorAll(".t-sig").forEach(function (el) { el.textContent = _("Significados\n(um por linha):").replace("\n", " "); });
     document.querySelectorAll(".t-ex").forEach(function (el) { el.textContent = _("Exemplo\n(opcional):").replace("\n", " "); });
@@ -1423,8 +1436,84 @@
     if (aba === "formas" && formaAtual === null) proximaForma();
     if (aba === "vocab") comecarVocab();
     if (aba === "prog") { registrarTabela("decl"); registrarTabela("conj"); registrarForma(); desenharProgresso(); }
+    mostrarAjudaEx();
   }
   ABAS_EX.forEach(function (a) { $("aba-" + a).onclick = function () { mostrarAbaEx(a); }; });
+  // explicação no alto de cada aba (dá para esconder depois de aprender)
+  function chaveAjuda(aba) { return aba === "prog" ? "progresso" : aba; }
+  function mostrarAjudaEx() {
+    var p = $("ajuda-ex"), aba = ABAS_EX.indexOf(cfg.abaEx) >= 0 ? cfg.abaEx : "decl";
+    p.textContent = _(N.AJUDA_EXERCICIOS[chaveAjuda(aba)] || "");
+    p.hidden = cfg.ajudaEx === false;
+    $("op-ajuda-ex").checked = cfg.ajudaEx !== false;
+    ABAS_EX.forEach(function (a) { $("aba-" + a).title = _(N.AJUDA_EXERCICIOS[chaveAjuda(a)] || ""); });
+  }
+  $("op-ajuda-ex").onchange = function () { cfg.ajudaEx = $("op-ajuda-ex").checked; salvarCfg(); mostrarAjudaEx(); };
+
+  // --- tabela de terminações: uma aba por declinação, casos nas linhas ---
+  function montarTerminacoes() {
+    var abas = $("abas-term"), corpo = $("term-corpo");
+    abas.textContent = ""; corpo.textContent = "";
+    N.TABELAS_TERMINACOES.forEach(function (t) {
+      var chave = t[0], colunas = t[2];
+      var b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "tab"); b.id = "term-aba-" + chave; b.textContent = _(t[1]);
+      b.onclick = function () { mostrarAbaTerm(chave); };
+      abas.appendChild(b);
+      var sec = document.createElement("section"); sec.id = "term-" + chave; sec.hidden = true;
+      var rol = document.createElement("div"); rol.className = "term-rolagem";
+      var tb = document.createElement("table"); tb.className = "term-tabela";
+      var cab = document.createElement("tr"); cab.appendChild(document.createElement("th"));
+      colunas.forEach(function (c) {
+        var th = document.createElement("th"); th.textContent = _(c[0]);
+        var ex = document.createElement("span"); ex.className = "ex"; ex.lang = "grc"; ex.textContent = c[1];
+        th.appendChild(ex); cab.appendChild(th);
+      });
+      tb.appendChild(cab);
+      [_("Singular"), _("Plural")].forEach(function (numero, k) {
+        var tr = document.createElement("tr"), th = document.createElement("th");
+        th.className = "numero"; th.colSpan = colunas.length + 1; th.textContent = numero;
+        tr.appendChild(th); tb.appendChild(tr);
+        N.LINHAS_CASOS.forEach(function (caso, r) {
+          var linha = document.createElement("tr"), rot = document.createElement("th");
+          rot.className = "caso"; rot.textContent = _(N.ROTULO_FLEXAO[caso]); linha.appendChild(rot);
+          colunas.forEach(function (c) {
+            var td = document.createElement("td"); td.lang = "grc"; td.textContent = c[2 + k][r]; linha.appendChild(td);
+          });
+          tb.appendChild(linha);
+        });
+      });
+      rol.appendChild(tb); sec.appendChild(rol);
+      var nota = document.createElement("p"); nota.className = "term-nota"; nota.textContent = _(t[3]);
+      sec.appendChild(nota);
+      corpo.appendChild(sec);
+    });
+    $("term-nota-geral").textContent = _(N.NOTA_TERMINACOES);
+  }
+  function mostrarAbaTerm(aba) {
+    var chaves = N.TABELAS_TERMINACOES.map(function (t) { return t[0]; });
+    if (chaves.indexOf(aba) < 0) aba = chaves[0];
+    cfg.abaTerm = aba; salvarCfg();
+    chaves.forEach(function (k) {
+      $("term-" + k).hidden = k !== aba;
+      $("term-aba-" + k).setAttribute("aria-selected", k === aba);
+    });
+  }
+  function abrirTerminacoes(aba) {
+    montarTerminacoes();
+    mostrarAbaTerm(aba || cfg.abaTerm);
+    abrir("d-terminacoes");
+  }
+  function abaTermDecl() {
+    if (!decl || declAtual === null) return null;
+    var n = decl.nomes[declAtual];
+    if (n.subtipo === "artigo") return "art";
+    var g = (decl.subtipos[n.subtipo] || {}).grupo;
+    return ["1a", "2a", "3a", "adj"].indexOf(g) >= 0 ? g : null;
+  }
+  $("b-terminacoes").onclick = function () { abrirTerminacoes(); };
+  $("b-decl-term").onclick = function () { abrirTerminacoes(abaTermDecl()); };
+  $("b-estudar").onclick = function () { $("b-exercicios").onclick(); };
   function montarFontesProva() {
     var sel = $("sel-prova"), v = sel.value || String(cfg.provaFonte || 1); sel.textContent = "";
     N.ROTULOS_NIVEIS_TREINO.forEach(function (r, k) { var o = document.createElement("option"); o.value = k + 1; o.textContent = _(r); sel.appendChild(o); });

@@ -28,6 +28,8 @@
       <div class="ferramentas">
         <button type="button" id="b-copiar"><img src="icones/copiar.png" alt=""><span data-t="Copiar tudo"></span></button>
         <button type="button" id="b-limpar"><img src="icones/limpar.png" alt=""><span data-t="Limpar"></span></button>
+        <button type="button" id="b-estudar" class="estudo"><img src="icones/estudar.png" alt=""><span data-t="Exercícios"></span></button>
+        <button type="button" id="b-terminacoes"><img src="icones/terminacoes.png" alt=""><span data-t="Terminações"></span></button>
         <span class="espaco"></span>
         <button type="button" id="b-teclado" aria-pressed="true"><img src="icones/teclado.png" alt=""><span data-t="Teclado virtual"></span></button>
       </div>
@@ -164,7 +166,9 @@
 
 <!-- exercícios: declinação -->
 <dialog id="d-exercicios" class="folha exercicios">
-  <div class="folha-topo"><h2 data-t="Exercícios"></h2><button type="button" class="fechar" data-fechar>✕</button></div>
+  <div class="folha-topo"><h2 data-t="Exercícios"></h2>
+    <label class="linha-ex linha-chk op-ajuda"><input type="checkbox" id="op-ajuda-ex"><span data-t="Explicações"></span></label>
+    <button type="button" class="fechar" data-fechar>✕</button></div>
   <div class="abas-ex" role="tablist">
     <button type="button" role="tab" id="aba-decl" data-t="Declinações"></button>
     <button type="button" role="tab" id="aba-conj" data-t="Conjugações"></button>
@@ -173,10 +177,12 @@
     <button type="button" role="tab" id="aba-prova" data-t="Prova"></button>
     <button type="button" role="tab" id="aba-prog" data-t="Progresso"></button>
   </div>
+  <p class="ajuda-ex" id="ajuda-ex"></p>
   <div id="sec-decl">
   <div class="barra-treino">
     <label class="linha-ex"><span data-t="Declinação:"></span><select id="sel-decl"></select></label>
     <button type="button" id="b-prox-nome" data-t="Próxima palavra"></button>
+    <button type="button" id="b-decl-term" data-t="Tabela de terminações"></button>
   </div>
   <p class="decl-nome" id="decl-nome" lang="grc"></p>
   <p class="decl-info" id="decl-info"></p>
@@ -272,6 +278,14 @@
     <button type="button" id="b-lista-vocab" data-t="Pôr todas no meu vocabulário"></button>
   </div>
   <p class="miudo" id="lista-info"></p>
+</dialog>
+
+<!-- tabela de terminações -->
+<dialog id="d-terminacoes" class="folha exercicios terminacoes">
+  <div class="folha-topo"><h2 data-t="Tabela de terminações"></h2><button type="button" class="fechar" data-fechar>✕</button></div>
+  <div class="abas-ex" role="tablist" id="abas-term"></div>
+  <div id="term-corpo"></div>
+  <p class="miudo" id="term-nota-geral"></p>
 </dialog>
 
 <!-- mensagem especial (só ao escrever “Douglasploion”) -->
